@@ -38,7 +38,8 @@ public enum ErrorCode {
   COMMENT_ACCESS_DENIED(HttpStatus.FORBIDDEN, "COMMENT_002", "댓글 접근 권한이 없습니다."),
 
   // AI
-  AI_REQUEST_FAILED(HttpStatus.SERVICE_UNAVAILABLE, "AI_001", "AI 요청 처리 중 오류가 발생했습니다.");
+  AI_REQUEST_FAILED(HttpStatus.SERVICE_UNAVAILABLE, "AI_001", "AI 요청 처리 중 오류가 발생했습니다."),
+  AI_QUOTA_EXCEEDED(HttpStatus.SERVICE_UNAVAILABLE, "AI_002", "AI 서비스 사용량이 초과되었습니다. 잠시 후 다시 시도해주세요.");
 
   private final HttpStatus status;
   private final String code;
