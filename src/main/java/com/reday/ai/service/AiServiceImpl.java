@@ -8,6 +8,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.web.reactive.function.client.WebClient;
+import org.springframework.web.reactive.function.client.WebClientResponseException;
 
 import java.util.List;
 import java.util.Map;
@@ -20,6 +21,13 @@ public class AiServiceImpl implements AiService {
   private final WebClient deepseekClient;
   private final String grokModel;
   private final String deepseekModel;
+  private final boolean grokAvailable;
+  private final boolean deepseekAvailable;
+
+  private volatile boolean grokQuotaExhausted = false;
+  private volatile boolean deepseekQuotaExhausted = false;
+
+  private static class QuotaExceededException extends RuntimeException {}
 
   public AiServiceImpl(
       @Value("${grok.api-key}") String grokApiKey,
@@ -30,6 +38,8 @@ public class AiServiceImpl implements AiService {
 
     this.grokModel = grokModel;
     this.deepseekModel = deepseekModel;
+    this.grokAvailable = !"none".equals(grokApiKey);
+    this.deepseekAvailable = !"none".equals(deepseekApiKey);
 
     this.grokClient = WebClient.builder()
         .baseUrl(grokApiUrl)
@@ -42,19 +52,61 @@ public class AiServiceImpl implements AiService {
         .defaultHeader("Authorization", "Bearer " + deepseekApiKey)
         .defaultHeader("Content-Type", "application/json")
         .build();
+
+    log.info("AI 서비스 초기화 - Grok: {}, DeepSeek: {}",
+        grokAvailable ? "활성" : "비활성",
+        deepseekAvailable ? "활성" : "비활성");
   }
 
   @Override
   public String generateReview(String diaryContent, AiPersona persona) {
+    boolean preferGrok = persona.isUseGrok();
+
+    if (preferGrok) {
+      String result = tryGrok(diaryContent, persona);
+      if (result != null) return result;
+      result = tryDeepSeek(diaryContent, persona);
+      if (result != null) return result;
+    } else {
+      String result = tryDeepSeek(diaryContent, persona);
+      if (result != null) return result;
+      result = tryGrok(diaryContent, persona);
+      if (result != null) return result;
+    }
+
+    if ((!grokAvailable || grokQuotaExhausted) && (!deepseekAvailable || deepseekQuotaExhausted)) {
+      log.warn("AI 요청 실패 - 모든 provider 쿼터 소진 [{}]", persona.name());
+      throw new CustomException(ErrorCode.AI_QUOTA_EXCEEDED);
+    }
+    log.error("AI 요청 실패 - 사용 가능한 provider 없음 [{}]", persona.name());
+    throw new CustomException(ErrorCode.AI_REQUEST_FAILED);
+  }
+
+  private String tryGrok(String content, AiPersona persona) {
+    if (!grokAvailable || grokQuotaExhausted) return null;
     try {
-      return persona.isUseGrok()
-          ? callApi(grokClient, grokModel, diaryContent, persona)
-          : callApi(deepseekClient, deepseekModel, diaryContent, persona);
-    } catch (CustomException e) {
-      throw e;
+      return callApi(grokClient, grokModel, content, persona);
+    } catch (QuotaExceededException e) {
+      grokQuotaExhausted = true;
+      log.warn("Grok 쿼터 소진 - DeepSeek으로 전환");
+      return null;
     } catch (Exception e) {
-      log.error("AI 요청 실패 [{}]", persona.name(), e);
-      throw new CustomException(ErrorCode.AI_REQUEST_FAILED);
+      log.error("Grok 호출 오류 [{}]: {}", persona.name(), e.getMessage());
+      return null;
+    }
+  }
+
+  private String tryDeepSeek(String content, AiPersona persona) {
+    if (!deepseekAvailable || deepseekQuotaExhausted) return null;
+    try {
+      return callApi(deepseekClient, deepseekModel, content, persona);
+    } catch (QuotaExceededException e) {
+      deepseekQuotaExhausted = true;
+      log.warn("DeepSeek 쿼터 소진 - Grok으로 전환");
+      return null;
+    } catch (Exception e) {
+      log.error("DeepSeek 호출 오류 [{}]: {}", persona.name(), e.getMessage());
+      return null;
     }
   }
 
@@ -68,20 +120,29 @@ public class AiServiceImpl implements AiService {
         ))
         .build();
 
-    Map<?, ?> response = client.post()
-        .uri("/chat/completions")
-        .bodyValue(request)
-        .retrieve()
-        .bodyToMono(Map.class)
-        .block();
+    try {
+      Map<?, ?> response = client.post()
+          .uri("/chat/completions")
+          .bodyValue(request)
+          .retrieve()
+          .bodyToMono(Map.class)
+          .block();
 
-    if (response != null && response.containsKey("choices")) {
-      List<?> choices = (List<?>) response.get("choices");
-      if (!choices.isEmpty()) {
-        Map<?, ?> message = (Map<?, ?>) ((Map<?, ?>) choices.get(0)).get("message");
-        return (String) message.get("content");
+      if (response != null && response.containsKey("choices")) {
+        List<?> choices = (List<?>) response.get("choices");
+        if (!choices.isEmpty()) {
+          Map<?, ?> message = (Map<?, ?>) ((Map<?, ?>) choices.get(0)).get("message");
+          return (String) message.get("content");
+        }
       }
+      throw new CustomException(ErrorCode.AI_REQUEST_FAILED);
+    } catch (WebClientResponseException e) {
+      int status = e.getStatusCode().value();
+      // 429: rate limit / quota, 402: insufficient balance (DeepSeek)
+      if (status == 429 || status == 402) {
+        throw new QuotaExceededException();
+      }
+      throw e;
     }
-    throw new CustomException(ErrorCode.AI_REQUEST_FAILED);
   }
 }
