@@ -20,6 +20,8 @@ spring:
         format_sql: true
         dialect: org.hibernate.dialect.PostgreSQLDialect
         default_schema: public
+        temp:
+          use_jdbc_metadata_defaults: false
     open-in-view: false
 
   servlet:
@@ -49,10 +51,10 @@ deepseek:
   model: ${DEEPSEEK_MODEL:deepseek-chat}
 
 aws:
-  access-key: ${AWS_ACCESS_KEY}
-  secret-key: ${AWS_SECRET_KEY}
+  access-key: ${AWS_ACCESS_KEY:none}
+  secret-key: ${AWS_SECRET_KEY:none}
   s3:
-    bucket: ${AWS_S3_BUCKET}
+    bucket: ${AWS_S3_BUCKET:reday-bucket}
     region: ${AWS_REGION:ap-northeast-2}
 
 server:
