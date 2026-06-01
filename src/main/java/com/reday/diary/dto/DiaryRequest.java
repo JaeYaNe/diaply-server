@@ -1,0 +1,16 @@
+package com.reday.diary.dto;
+
+import jakarta.validation.constraints.NotBlank;
+import lombok.Getter;
+
+@Getter
+public class DiaryRequest {
+
+  @NotBlank
+  private String title;
+
+  @NotBlank
+  private String content;
+
+  private String groupId;
+}

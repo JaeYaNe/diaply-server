@@ -1,0 +1,55 @@
+package com.reday.diary.entity;
+
+import com.reday.common.entity.BaseEntity;
+import jakarta.persistence.*;
+import lombok.*;
+
+import java.time.LocalDate;
+
+@Entity
+@Table(
+    name = "tb_diary",
+    indexes = {
+        @Index(name = "idx_diary_user",  columnList = "user_id"),
+        @Index(name = "idx_diary_group", columnList = "group_id")
+    }
+)
+@Getter
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
+@Builder
+@AllArgsConstructor
+public class Diary extends BaseEntity {
+
+  @Id
+  @Column(name = "diary_id", length = 20)
+  private String id;
+
+  @Column(name = "user_id", nullable = false, length = 20)
+  private String userId;
+
+  @Column(name = "group_id", length = 20)
+  private String groupId;
+
+  @Column(name = "title", length = 100)
+  private String title;
+
+  @Column(name = "content", columnDefinition = "TEXT")
+  private String content;
+
+  @Column(name = "ai_result", columnDefinition = "TEXT")
+  private String aiResult;
+
+  @Column(name = "file_grp_id", length = 20)
+  private String fileGrpId;
+
+  @Column(name = "update_date")
+  private LocalDate updateDate;
+
+  public void update(String title, String content) {
+    this.title = title;
+    this.content = content;
+    this.updateDate = LocalDate.now();
+  }
+
+  public void saveAiResult(String aiResult) { this.aiResult = aiResult; }
+}

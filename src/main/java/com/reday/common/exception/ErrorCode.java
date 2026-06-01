@@ -1,0 +1,46 @@
+package com.reday.common.exception;
+
+import lombok.Getter;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
+
+@Getter
+@RequiredArgsConstructor
+public enum ErrorCode {
+
+  // 공통
+  INVALID_INPUT(HttpStatus.BAD_REQUEST, "COMMON_001", "잘못된 입력값입니다."),
+  INTERNAL_SERVER_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "COMMON_002", "서버 오류가 발생했습니다."),
+
+  // 회원
+  MEMBER_NOT_FOUND(HttpStatus.NOT_FOUND, "MEMBER_001", "존재하지 않는 회원입니다."),
+  EMAIL_DUPLICATE(HttpStatus.CONFLICT, "MEMBER_002", "이미 사용 중인 이메일입니다."),
+  NICKNAME_DUPLICATE(HttpStatus.CONFLICT, "MEMBER_003", "이미 사용 중인 닉네임입니다."),
+  INVALID_PASSWORD(HttpStatus.UNAUTHORIZED, "MEMBER_004", "비밀번호가 일치하지 않습니다."),
+
+  // 인증
+  INVALID_TOKEN(HttpStatus.UNAUTHORIZED, "AUTH_001", "유효하지 않은 토큰입니다."),
+  EXPIRED_TOKEN(HttpStatus.UNAUTHORIZED, "AUTH_002", "만료된 토큰입니다."),
+  UNAUTHORIZED(HttpStatus.UNAUTHORIZED, "AUTH_003", "인증이 필요합니다."),
+
+  // 그룹
+  GROUP_NOT_FOUND(HttpStatus.NOT_FOUND, "GROUP_001", "존재하지 않는 그룹입니다."),
+  INVALID_INVITE_CODE(HttpStatus.BAD_REQUEST, "GROUP_002", "유효하지 않은 초대 코드입니다."),
+  ALREADY_GROUP_MEMBER(HttpStatus.CONFLICT, "GROUP_003", "이미 그룹에 참가된 회원입니다."),
+  GROUP_ACCESS_DENIED(HttpStatus.FORBIDDEN, "GROUP_004", "그룹 접근 권한이 없습니다."),
+
+  // 일기
+  DIARY_NOT_FOUND(HttpStatus.NOT_FOUND, "DIARY_001", "존재하지 않는 일기입니다."),
+  DIARY_ACCESS_DENIED(HttpStatus.FORBIDDEN, "DIARY_002", "일기 접근 권한이 없습니다."),
+
+  // 댓글
+  COMMENT_NOT_FOUND(HttpStatus.NOT_FOUND, "COMMENT_001", "존재하지 않는 댓글입니다."),
+  COMMENT_ACCESS_DENIED(HttpStatus.FORBIDDEN, "COMMENT_002", "댓글 접근 권한이 없습니다."),
+
+  // AI
+  AI_REQUEST_FAILED(HttpStatus.SERVICE_UNAVAILABLE, "AI_001", "AI 요청 처리 중 오류가 발생했습니다.");
+
+  private final HttpStatus status;
+  private final String code;
+  private final String message;
+}

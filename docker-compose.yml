@@ -1,0 +1,14 @@
+version: '3.8'
+
+# Supabase를 원격 DB로 사용하므로 로컬 PostgreSQL 컨테이너 불필요
+# 로컬 개발 시에는 .env에 Supabase 연결 정보 입력 후 app만 실행
+
+services:
+  app:
+    build: .
+    container_name: reday-app
+    restart: unless-stopped
+    env_file:
+      - .env
+    ports:
+      - "${SERVER_PORT:-8080}:8080"

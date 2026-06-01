@@ -1,0 +1,18 @@
+package com.reday.diary.service;
+
+import com.reday.diary.dto.DiaryRequest;
+import com.reday.diary.dto.DiaryResponse;
+
+import java.util.List;
+
+public interface DiaryService {
+
+  DiaryResponse createDiary(String userId, DiaryRequest request);
+  DiaryResponse getDiary(String userId, String diaryId);
+  List<DiaryResponse> getMyDiaries(String userId);
+  List<DiaryResponse> getGroupFeed(String userId, String groupId);
+  List<DiaryResponse> getCalendar(String userId, int year, int month);
+  DiaryResponse updateDiary(String userId, String diaryId, DiaryRequest request);
+  void deleteDiary(String userId, String diaryId);
+  DiaryResponse generateAiResult(String userId, String diaryId, com.reday.ai.dto.AiPersona persona);
+}
