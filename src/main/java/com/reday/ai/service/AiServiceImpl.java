@@ -118,6 +118,8 @@ public class AiServiceImpl implements AiService {
             GrokRequest.Message.builder().role("user")
                 .content("다음 하루 기록을 총평해주세요:\n\n" + content).build()
         ))
+        .max_tokens(1024)
+        .temperature(0.7)
         .build();
 
     try {
