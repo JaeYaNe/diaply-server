@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+    "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<mapper namespace="com.reday.diary.mapper.DiaryMapper">
+
+  <resultMap id="DiaryResultMap" type="com.reday.diary.entity.Diary">
+    <id  property="id"           column="diary_id"/>
+    <result property="userId"     column="user_id"/>
+    <result property="groupId"    column="group_id"/>
+    <result property="title"      column="title"/>
+    <result property="content"    column="content"/>
+    <result property="aiResult"   column="ai_result"/>
+    <result property="fileGrpId"  column="file_grp_id"/>
+    <result property="registerDate" column="register_date"/>
+    <result property="updateDate"   column="update_date"/>
+    <result property="delYn"        column="del_yn"/>
+  </resultMap>
+
+  <!-- 그룹 피드: 그룹 소속 회원들의 일기를 최신순으로 조회 -->
+  <select id="findGroupFeed" resultMap="DiaryResultMap">
+    SELECT d.*
+    FROM tb_diary d
+    INNER JOIN tb_group_member gm ON d.user_id = gm.user_id
+    WHERE gm.group_id = #{groupId}
+      AND d.group_id  = #{groupId}
+      AND gm.del_yn   = 'N'
+      AND d.del_yn    = 'N'
+    ORDER BY d.register_date DESC
+  </select>
+
+</mapper>

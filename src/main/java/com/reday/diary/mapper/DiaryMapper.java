@@ -1,0 +1,14 @@
+package com.reday.diary.mapper;
+
+import com.reday.diary.entity.Diary;
+import org.apache.ibatis.annotations.Mapper;
+import org.apache.ibatis.annotations.Param;
+
+import java.util.List;
+
+@Mapper
+public interface DiaryMapper {
+
+  /** 그룹 피드: 그룹 소속 전체 회원 일기 최신순 */
+  List<Diary> findGroupFeed(@Param("groupId") String groupId);
+}

@@ -1,0 +1,108 @@
+package com.reday.group.service;
+
+import com.reday.common.exception.CustomException;
+import com.reday.common.exception.ErrorCode;
+import com.reday.common.util.IdGenerator;
+import com.reday.group.dto.GroupRequest;
+import com.reday.group.dto.GroupResponse;
+import com.reday.group.entity.Group;
+import com.reday.group.entity.GroupMember;
+import com.reday.group.repository.GroupMemberRepository;
+import com.reday.group.repository.GroupRepository;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.List;
+import java.util.concurrent.ThreadLocalRandom;
+import java.util.stream.Collectors;
+
+@Service
+@RequiredArgsConstructor
+@Transactional(readOnly = true)
+public class GroupServiceImpl implements GroupService {
+
+  private final GroupRepository groupRepository;
+  private final GroupMemberRepository groupMemberRepository;
+
+  @Override
+  @Transactional
+  public GroupResponse createGroup(String userId, GroupRequest request) {
+    Group group = Group.builder()
+        .id(IdGenerator.generate())
+        .groupNm(request.getGroupNm())
+        .joinCode(generateUniqueJoinCode())
+        .build();
+
+    groupRepository.save(group);
+
+    groupMemberRepository.save(GroupMember.builder()
+        .groupId(group.getId())
+        .userId(userId)
+        .build());
+
+    return GroupResponse.from(group);
+  }
+
+  @Override
+  @Transactional
+  public GroupResponse joinGroup(String userId, String joinCode) {
+    Group group = groupRepository.findByJoinCodeAndDelYn(joinCode, "N")
+        .orElseThrow(() -> new CustomException(ErrorCode.INVALID_INVITE_CODE));
+
+    if (groupMemberRepository.existsByGroupIdAndUserIdAndDelYn(group.getId(), userId, "N")) {
+      throw new CustomException(ErrorCode.ALREADY_GROUP_MEMBER);
+    }
+
+    groupMemberRepository.save(GroupMember.builder()
+        .groupId(group.getId())
+        .userId(userId)
+        .build());
+
+    return GroupResponse.from(group);
+  }
+
+  @Override
+  @Transactional
+  public String regenerateJoinCode(String userId, String groupId) {
+    // 그룹멤버 여부만 확인 (별도 owner 개념 없음)
+    if (!groupMemberRepository.existsByGroupIdAndUserIdAndDelYn(groupId, userId, "N")) {
+      throw new CustomException(ErrorCode.GROUP_ACCESS_DENIED);
+    }
+    Group group = findGroup(groupId);
+    String newCode = generateUniqueJoinCode();
+    group.regenerateJoinCode(newCode);
+    return newCode;
+  }
+
+  @Override
+  public List<GroupResponse> getMyGroups(String userId) {
+    return groupMemberRepository.findByUserIdAndDelYn(userId, "N").stream()
+        .map(gm -> groupRepository.findById(gm.getGroupId())
+            .map(GroupResponse::from)
+            .orElse(null))
+        .filter(g -> g != null)
+        .collect(Collectors.toList());
+  }
+
+  @Override
+  public GroupResponse getGroup(String userId, String groupId) {
+    if (!groupMemberRepository.existsByGroupIdAndUserIdAndDelYn(groupId, userId, "N")) {
+      throw new CustomException(ErrorCode.GROUP_ACCESS_DENIED);
+    }
+    return GroupResponse.from(findGroup(groupId));
+  }
+
+  private Group findGroup(String groupId) {
+    return groupRepository.findById(groupId)
+        .orElseThrow(() -> new CustomException(ErrorCode.GROUP_NOT_FOUND));
+  }
+
+  private String generateUniqueJoinCode() {
+    String code;
+    do {
+      code = String.format("%06d", ThreadLocalRandom.current().nextInt(1_000_000));
+    } while (groupRepository.existsByJoinCode(code));
+    return code;
+  }
+}
