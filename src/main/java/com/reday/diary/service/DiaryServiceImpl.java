@@ -54,7 +54,7 @@ public class DiaryServiceImpl implements DiaryService {
 
   @Override
   public List<DiaryResponse> getGroupFeed(String userId, String groupId) {
-    if (!groupMemberRepository.existsByGroupIdAndUserIdAndDelYn(groupId, userId, "N")) {
+    if (!groupMemberRepository.existsByIdGroupIdAndIdUserIdAndDelYn(groupId, userId, "N")) {
       throw new CustomException(ErrorCode.GROUP_ACCESS_DENIED);
     }
     return diaryMapper.findGroupFeed(groupId).stream()
@@ -99,7 +99,7 @@ public class DiaryServiceImpl implements DiaryService {
     if ("Y".equals(diary.getDelYn())) throw new CustomException(ErrorCode.DIARY_NOT_FOUND);
     if (!diary.getUserId().equals(userId)) {
       if (diary.getGroupId() == null ||
-          !groupMemberRepository.existsByGroupIdAndUserIdAndDelYn(diary.getGroupId(), userId, "N")) {
+          !groupMemberRepository.existsByIdGroupIdAndIdUserIdAndDelYn(diary.getGroupId(), userId, "N")) {
         throw new CustomException(ErrorCode.DIARY_ACCESS_DENIED);
       }
     }
