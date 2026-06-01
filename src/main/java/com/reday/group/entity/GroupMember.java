@@ -15,10 +15,9 @@ import lombok.*;
 @AllArgsConstructor
 public class GroupMember extends BaseEntity {
 
-  @Id
-  @Column(name = "group_id", length = 20)
-  private String groupId;
+  @EmbeddedId
+  private GroupMemberId id;
 
-  @Column(name = "user_id", nullable = false, length = 20)
-  private String userId;
+  public String getGroupId() { return id.getGroupId(); }
+  public String getUserId()  { return id.getUserId(); }
 }

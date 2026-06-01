@@ -37,8 +37,7 @@ public class GroupServiceImpl implements GroupService {
     groupRepository.save(group);
 
     groupMemberRepository.save(GroupMember.builder()
-        .groupId(group.getId())
-        .userId(userId)
+        .id(new com.reday.group.entity.GroupMemberId(group.getId(), userId))
         .build());
 
     return GroupResponse.from(group);
@@ -50,13 +49,12 @@ public class GroupServiceImpl implements GroupService {
     Group group = groupRepository.findByJoinCodeAndDelYn(joinCode, "N")
         .orElseThrow(() -> new CustomException(ErrorCode.INVALID_INVITE_CODE));
 
-    if (groupMemberRepository.existsByGroupIdAndUserIdAndDelYn(group.getId(), userId, "N")) {
+    if (groupMemberRepository.existsByIdGroupIdAndIdUserIdAndDelYn(group.getId(), userId, "N")) {
       throw new CustomException(ErrorCode.ALREADY_GROUP_MEMBER);
     }
 
     groupMemberRepository.save(GroupMember.builder()
-        .groupId(group.getId())
-        .userId(userId)
+        .id(new com.reday.group.entity.GroupMemberId(group.getId(), userId))
         .build());
 
     return GroupResponse.from(group);
@@ -66,7 +64,7 @@ public class GroupServiceImpl implements GroupService {
   @Transactional
   public String regenerateJoinCode(String userId, String groupId) {
     // 그룹멤버 여부만 확인 (별도 owner 개념 없음)
-    if (!groupMemberRepository.existsByGroupIdAndUserIdAndDelYn(groupId, userId, "N")) {
+    if (!groupMemberRepository.existsByIdGroupIdAndIdUserIdAndDelYn(groupId, userId, "N")) {
       throw new CustomException(ErrorCode.GROUP_ACCESS_DENIED);
     }
     Group group = findGroup(groupId);
@@ -77,7 +75,7 @@ public class GroupServiceImpl implements GroupService {
 
   @Override
   public List<GroupResponse> getMyGroups(String userId) {
-    return groupMemberRepository.findByUserIdAndDelYn(userId, "N").stream()
+    return groupMemberRepository.findByIdUserIdAndDelYn(userId, "N").stream()
         .map(gm -> groupRepository.findById(gm.getGroupId())
             .map(GroupResponse::from)
             .orElse(null))
@@ -87,7 +85,7 @@ public class GroupServiceImpl implements GroupService {
 
   @Override
   public GroupResponse getGroup(String userId, String groupId) {
-    if (!groupMemberRepository.existsByGroupIdAndUserIdAndDelYn(groupId, userId, "N")) {
+    if (!groupMemberRepository.existsByIdGroupIdAndIdUserIdAndDelYn(groupId, userId, "N")) {
       throw new CustomException(ErrorCode.GROUP_ACCESS_DENIED);
     }
     return GroupResponse.from(findGroup(groupId));
