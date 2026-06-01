@@ -37,6 +37,7 @@ public class DiaryServiceImpl implements DiaryService {
         .groupId(request.getGroupId())
         .title(request.getTitle())
         .content(request.getContent())
+        .emoji(request.getEmoji())
         .build();
     return DiaryResponse.from(diaryRepository.save(diary));
   }
