@@ -39,6 +39,9 @@ public class Diary extends BaseEntity {
   @Column(name = "ai_result", columnDefinition = "TEXT")
   private String aiResult;
 
+  @Column(name = "emoji", length = 10)
+  private String emoji;
+
   @Column(name = "file_grp_id", length = 20)
   private String fileGrpId;
 

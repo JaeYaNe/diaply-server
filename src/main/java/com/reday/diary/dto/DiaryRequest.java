@@ -13,4 +13,5 @@ public class DiaryRequest {
   private String content;
 
   private String groupId;
+  private String emoji;
 }

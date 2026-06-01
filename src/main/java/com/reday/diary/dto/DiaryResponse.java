@@ -16,6 +16,7 @@ public class DiaryResponse {
   private String title;
   private String content;
   private String aiResult;
+  private String emoji;
   private String fileGrpId;
   private LocalDate registerDate;
   private LocalDate updateDate;
@@ -28,6 +29,7 @@ public class DiaryResponse {
         .title(diary.getTitle())
         .content(diary.getContent())
         .aiResult(diary.getAiResult())
+        .emoji(diary.getEmoji())
         .fileGrpId(diary.getFileGrpId())
         .registerDate(diary.getRegisterDate())
         .updateDate(diary.getUpdateDate())
