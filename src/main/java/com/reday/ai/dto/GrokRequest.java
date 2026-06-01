@@ -11,6 +11,8 @@ public class GrokRequest {
 
   private String model;
   private List<Message> messages;
+  private Integer max_tokens;
+  private Double temperature;
 
   @Getter
   @Builder

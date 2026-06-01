@@ -45,7 +45,7 @@ jwt:
 grok:
   api-key: ${GROK_API_KEY:none}
   api-url: ${GROK_API_URL:https://api.x.ai/v1}
-  model: ${GROK_MODEL:grok-3}
+  model: ${GROK_MODEL:grok-2}
 
 deepseek:
   api-key: ${DEEPSEEK_API_KEY:none}
