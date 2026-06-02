@@ -22,6 +22,8 @@ public enum ErrorCode {
   INVALID_TOKEN(HttpStatus.UNAUTHORIZED, "AUTH_001", "유효하지 않은 토큰입니다."),
   EXPIRED_TOKEN(HttpStatus.UNAUTHORIZED, "AUTH_002", "만료된 토큰입니다."),
   UNAUTHORIZED(HttpStatus.UNAUTHORIZED, "AUTH_003", "인증이 필요합니다."),
+  REFRESH_TOKEN_NOT_FOUND(HttpStatus.UNAUTHORIZED, "AUTH_004", "로그인이 필요합니다."),
+  REFRESH_TOKEN_EXPIRED(HttpStatus.UNAUTHORIZED, "AUTH_005", "로그인이 만료되었습니다. 다시 로그인해주세요."),
 
   // 그룹
   GROUP_NOT_FOUND(HttpStatus.NOT_FOUND, "GROUP_001", "존재하지 않는 그룹입니다."),
@@ -39,7 +41,13 @@ public enum ErrorCode {
 
   // AI
   AI_REQUEST_FAILED(HttpStatus.SERVICE_UNAVAILABLE, "AI_001", "AI 요청 처리 중 오류가 발생했습니다."),
-  AI_QUOTA_EXCEEDED(HttpStatus.SERVICE_UNAVAILABLE, "AI_002", "AI 서비스 사용량이 초과되었습니다. 잠시 후 다시 시도해주세요.");
+  AI_QUOTA_EXCEEDED(HttpStatus.SERVICE_UNAVAILABLE, "AI_002", "AI 서비스 사용량이 초과되었습니다. 잠시 후 다시 시도해주세요."),
+  AI_DAILY_LIMIT_EXCEEDED(HttpStatus.TOO_MANY_REQUESTS, "AI_003", "AI 총평은 하루 10회까지 사용할 수 있습니다."),
+  AI_PROMPT_INJECTION(HttpStatus.BAD_REQUEST, "AI_004", "일기 내용에 허용되지 않는 표현이 포함되어 있습니다."),
+
+  // 알림
+  NOTIFICATION_NOT_FOUND(HttpStatus.NOT_FOUND, "NOTI_001", "존재하지 않는 알림입니다."),
+  NOTIFICATION_ACCESS_DENIED(HttpStatus.FORBIDDEN, "NOTI_002", "알림 접근 권한이 없습니다.");
 
   private final HttpStatus status;
   private final String code;

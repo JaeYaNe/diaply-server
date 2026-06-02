@@ -22,8 +22,11 @@ public class Member extends BaseEntity {
   @Column(name = "pw", length = 255)
   private String pw;
 
-  @Column(name = "profile", length = 20)
-  private String profile;
+  @Column(name = "file_id", length = 20)
+  private String fileId;
+
+  @Column(name = "profile_icon", length = 10)
+  private String profileIcon;
 
   @Column(name = "nick_nm", nullable = false, length = 50)
   private String nickNm;
@@ -34,9 +37,22 @@ public class Member extends BaseEntity {
 
   @Column(name = "authon", length = 1, nullable = false)
   @Builder.Default
-  private String authon = "N";
+  private String authon = "U";
 
-  public void updateNickname(String nickNm) { this.nickNm = nickNm; }
-  public void updatePw(String encodedPw)    { this.pw = encodedPw; }
-  public void updateProfile(String fileGrpId) { this.profile = fileGrpId; }
+  @Column(name = "update_date")
+  private java.time.LocalDate updateDate;
+
+  public void updateNickname(String nickNm) {
+    this.nickNm = nickNm;
+    this.updateDate = java.time.LocalDate.now();
+  }
+  public void updatePw(String encodedPw) {
+    this.pw = encodedPw;
+    this.updateDate = java.time.LocalDate.now();
+  }
+  public void updateProfile(String fileId, String profileIcon) {
+    this.fileId = fileId;
+    this.profileIcon = profileIcon;
+    this.updateDate = java.time.LocalDate.now();
+  }
 }

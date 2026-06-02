@@ -48,11 +48,18 @@ public class Diary extends BaseEntity {
   @Column(name = "update_date")
   private LocalDate updateDate;
 
-  public void update(String title, String content) {
+  @Column(name = "ai_result_date")
+  private LocalDate aiResultDate;
+
+  public void update(String title, String content, String emoji) {
     this.title = title;
     this.content = content;
+    this.emoji = emoji;
     this.updateDate = LocalDate.now();
   }
 
-  public void saveAiResult(String aiResult) { this.aiResult = aiResult; }
+  public void saveAiResult(String aiResult) {
+    this.aiResult = aiResult;
+    this.aiResultDate = LocalDate.now();
+  }
 }

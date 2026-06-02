@@ -5,6 +5,8 @@ import lombok.Builder;
 import lombok.Getter;
 
 import java.time.LocalDate;
+import java.util.Collections;
+import java.util.List;
 
 @Getter
 @Builder
@@ -18,10 +20,11 @@ public class DiaryResponse {
   private String aiResult;
   private String emoji;
   private String fileGrpId;
+  private List<String> tags;
   private LocalDate registerDate;
   private LocalDate updateDate;
 
-  public static DiaryResponse from(Diary diary) {
+  public static DiaryResponse from(Diary diary, List<String> tags) {
     return DiaryResponse.builder()
         .diaryId(diary.getId())
         .userId(diary.getUserId())
@@ -31,6 +34,7 @@ public class DiaryResponse {
         .aiResult(diary.getAiResult())
         .emoji(diary.getEmoji())
         .fileGrpId(diary.getFileGrpId())
+        .tags(tags != null ? tags : Collections.emptyList())
         .registerDate(diary.getRegisterDate())
         .updateDate(diary.getUpdateDate())
         .build();
