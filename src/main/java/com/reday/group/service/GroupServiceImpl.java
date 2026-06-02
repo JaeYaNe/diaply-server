@@ -34,13 +34,13 @@ public class GroupServiceImpl implements GroupService {
         .joinCode(generateUniqueJoinCode())
         .build();
 
-    groupRepository.save(group);
+    Group saved = groupRepository.saveAndFlush(group);
 
     groupMemberRepository.save(GroupMember.builder()
-        .id(new com.reday.group.entity.GroupMemberId(group.getId(), userId))
+        .id(new com.reday.group.entity.GroupMemberId(saved.getId(), userId))
         .build());
 
-    return GroupResponse.from(group);
+    return GroupResponse.from(saved);
   }
 
   @Override
