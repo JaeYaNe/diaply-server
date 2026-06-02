@@ -15,6 +15,6 @@ public interface NotificationRepository extends JpaRepository<Notification, Stri
   long countByUserIdAndReadYn(String userId, String readYn);
 
   @Modifying
-  @Query("UPDATE Notification n SET n.readYn = 'Y', n.readDate = CURRENT_TIMESTAMP WHERE n.userId = :userId AND n.readYn = 'N'")
+  @Query("UPDATE Notification n SET n.readYn = 'Y' WHERE n.userId = :userId AND n.readYn = 'N'")
   int markAllAsRead(@Param("userId") String userId);
 }

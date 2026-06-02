@@ -9,13 +9,14 @@ import com.reday.common.exception.ErrorCode;
 import com.reday.common.util.IdGenerator;
 import com.reday.diary.entity.Diary;
 import com.reday.diary.repository.DiaryRepository;
-import com.reday.notification.entity.NotificationType;
+import com.reday.member.repository.MemberRepository;
 import com.reday.notification.service.NotificationService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Collectors;
 
 @Service
@@ -25,6 +26,7 @@ public class CommentServiceImpl implements CommentService {
 
   private final CommentRepository commentRepository;
   private final DiaryRepository diaryRepository;
+  private final MemberRepository memberRepository;
   private final NotificationService notificationService;
 
   @Override
@@ -39,7 +41,8 @@ public class CommentServiceImpl implements CommentService {
         .diaryId(diaryId)
         .content(request.getContent())
         .build();
-    commentRepository.save(comment);
+    Comment saved = commentRepository.saveAndFlush(comment);
+    String nickNm = memberRepository.findById(userId).map(m -> m.getNickNm()).orElse(userId);
 
     // 본인 일기에 본인이 댓글 달면 알림 제외
     if (!diary.getUserId().equals(userId)) {
@@ -52,13 +55,23 @@ public class CommentServiceImpl implements CommentService {
       );
     }
 
-    return CommentResponse.from(comment);
+    return CommentResponse.from(saved, nickNm);
   }
 
   @Override
   public List<CommentResponse> getComments(String userId, String diaryId) {
-    return commentRepository.findByDiaryIdAndDelYnOrderByRegisterDateAsc(diaryId, "N").stream()
-        .map(CommentResponse::from).collect(Collectors.toList());
+    List<Comment> comments = commentRepository.findByDiaryIdAndDelYnOrderByRegisterDateAsc(diaryId, "N");
+    Map<String, String> nickNmMap = comments.stream()
+        .map(Comment::getUserId)
+        .distinct()
+        .collect(Collectors.toMap(
+            uid -> uid,
+            uid -> memberRepository.findById(uid)
+                .map(m -> m.getNickNm()).orElse(uid)
+        ));
+    return comments.stream()
+        .map(c -> CommentResponse.from(c, nickNmMap.get(c.getUserId())))
+        .collect(Collectors.toList());
   }
 
   @Override

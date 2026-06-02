@@ -13,6 +13,7 @@ public class CommentResponse {
   private String chatId;
   private String diaryId;
   private String userId;
+  private String nickNm;
   private String content;
   private LocalDate registerDate;
 
@@ -21,6 +22,17 @@ public class CommentResponse {
         .chatId(comment.getId())
         .diaryId(comment.getDiaryId())
         .userId(comment.getUserId())
+        .content(comment.getContent())
+        .registerDate(comment.getRegisterDate())
+        .build();
+  }
+
+  public static CommentResponse from(Comment comment, String nickNm) {
+    return CommentResponse.builder()
+        .chatId(comment.getId())
+        .diaryId(comment.getDiaryId())
+        .userId(comment.getUserId())
+        .nickNm(nickNm)
         .content(comment.getContent())
         .registerDate(comment.getRegisterDate())
         .build();

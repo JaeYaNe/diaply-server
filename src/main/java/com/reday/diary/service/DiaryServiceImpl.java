@@ -51,9 +51,9 @@ public class DiaryServiceImpl implements DiaryService {
         .content(request.getContent())
         .emoji(request.getEmoji())
         .build();
-    diaryRepository.save(diary);
-    List<String> tags = syncTags(diary.getId(), request.getTags());
-    return DiaryResponse.from(diary, tags);
+    Diary saved = diaryRepository.saveAndFlush(diary);
+    List<String> tags = syncTags(saved.getId(), request.getTags());
+    return DiaryResponse.from(saved, tags);
   }
 
   @Override
