@@ -51,10 +51,11 @@ public class Diary extends BaseEntity {
   @Column(name = "ai_result_date")
   private LocalDate aiResultDate;
 
-  public void update(String title, String content, String emoji) {
+  public void update(String title, String content, String emoji, String fileGrpId) {
     this.title = title;
     this.content = content;
     this.emoji = emoji;
+    if (fileGrpId != null) this.fileGrpId = fileGrpId;
     this.updateDate = LocalDate.now();
   }
 

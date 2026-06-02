@@ -15,6 +15,7 @@ import com.reday.diary.mapper.DiaryMapper;
 import com.reday.diary.repository.DiaryRepository;
 import com.reday.diary.repository.DiaryTagRepository;
 import com.reday.diary.repository.TagRepository;
+import com.reday.file.repository.FileInfoRepository;
 import com.reday.group.repository.GroupMemberRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -39,6 +40,7 @@ public class DiaryServiceImpl implements DiaryService {
   private final AiService aiService;
   private final TagRepository tagRepository;
   private final DiaryTagRepository diaryTagRepository;
+  private final FileInfoRepository fileInfoRepository;
 
   @Override
   @Transactional
@@ -50,22 +52,23 @@ public class DiaryServiceImpl implements DiaryService {
         .title(request.getTitle())
         .content(request.getContent())
         .emoji(request.getEmoji())
+        .fileGrpId(request.getFileGrpId())
         .build();
     Diary saved = diaryRepository.saveAndFlush(diary);
     List<String> tags = syncTags(saved.getId(), request.getTags());
-    return DiaryResponse.from(saved, tags);
+    return DiaryResponse.from(saved, tags, loadImageUrl(saved.getFileGrpId()));
   }
 
   @Override
   public DiaryResponse getDiary(String userId, String diaryId) {
     Diary diary = findDiaryWithAccess(userId, diaryId);
-    return DiaryResponse.from(diary, loadTagNames(diaryId));
+    return toResponse(diary);
   }
 
   @Override
   public List<DiaryResponse> getMyDiaries(String userId) {
     return diaryRepository.findByUserIdAndDelYnOrderByRegisterDateDesc(userId, "N").stream()
-        .map(d -> DiaryResponse.from(d, loadTagNames(d.getId())))
+        .map(this::toResponse)
         .collect(Collectors.toList());
   }
 
@@ -75,7 +78,7 @@ public class DiaryServiceImpl implements DiaryService {
       throw new CustomException(ErrorCode.GROUP_ACCESS_DENIED);
     }
     return diaryMapper.findGroupFeed(groupId).stream()
-        .map(d -> DiaryResponse.from(d, loadTagNames(d.getId())))
+        .map(this::toResponse)
         .collect(Collectors.toList());
   }
 
@@ -86,7 +89,7 @@ public class DiaryServiceImpl implements DiaryService {
     return diaryRepository
         .findByUserIdAndRegisterDateBetweenAndDelYnOrderByRegisterDateDesc(userId, from, to, "N")
         .stream()
-        .map(d -> DiaryResponse.from(d, loadTagNames(d.getId())))
+        .map(this::toResponse)
         .collect(Collectors.toList());
   }
 
@@ -94,9 +97,9 @@ public class DiaryServiceImpl implements DiaryService {
   @Transactional
   public DiaryResponse updateDiary(String userId, String diaryId, DiaryRequest request) {
     Diary diary = findDiaryWithAccess(userId, diaryId);
-    diary.update(request.getTitle(), request.getContent(), request.getEmoji());
+    diary.update(request.getTitle(), request.getContent(), request.getEmoji(), request.getFileGrpId());
     List<String> tags = syncTags(diaryId, request.getTags());
-    return DiaryResponse.from(diary, tags);
+    return DiaryResponse.from(diary, tags, loadImageUrl(diary.getFileGrpId()));
   }
 
   @Override
@@ -117,7 +120,11 @@ public class DiaryServiceImpl implements DiaryService {
     Diary diary = findDiaryWithAccess(userId, diaryId);
     String result = aiService.generateReview(diary.getContent(), persona);
     diary.saveAiResult(result);
-    return DiaryResponse.from(diary, loadTagNames(diaryId));
+    return toResponse(diary);
+  }
+
+  private DiaryResponse toResponse(Diary diary) {
+    return DiaryResponse.from(diary, loadTagNames(diary.getId()), loadImageUrl(diary.getFileGrpId()));
   }
 
   private Diary findDiaryWithAccess(String userId, String diaryId) {
@@ -135,6 +142,13 @@ public class DiaryServiceImpl implements DiaryService {
 
   private List<String> loadTagNames(String diaryId) {
     return diaryTagRepository.findTagNamesByDiaryId(diaryId);
+  }
+
+  private String loadImageUrl(String fileGrpId) {
+    if (fileGrpId == null) return null;
+    return fileInfoRepository.findFirstByFileGrpId(fileGrpId)
+        .map(f -> f.getFileNm())
+        .orElse(null);
   }
 
   /** 기존 태그 전부 교체. 태그명 소문자 정규화 후 tb_tag upsert → tb_diary_tag 재등록 */

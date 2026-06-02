@@ -20,11 +20,12 @@ public class DiaryResponse {
   private String aiResult;
   private String emoji;
   private String fileGrpId;
+  private String imageUrl;
   private List<String> tags;
   private LocalDate registerDate;
   private LocalDate updateDate;
 
-  public static DiaryResponse from(Diary diary, List<String> tags) {
+  public static DiaryResponse from(Diary diary, List<String> tags, String imageUrl) {
     return DiaryResponse.builder()
         .diaryId(diary.getId())
         .userId(diary.getUserId())
@@ -34,9 +35,14 @@ public class DiaryResponse {
         .aiResult(diary.getAiResult())
         .emoji(diary.getEmoji())
         .fileGrpId(diary.getFileGrpId())
+        .imageUrl(imageUrl)
         .tags(tags != null ? tags : Collections.emptyList())
         .registerDate(diary.getRegisterDate())
         .updateDate(diary.getUpdateDate())
         .build();
+  }
+
+  public static DiaryResponse from(Diary diary, List<String> tags) {
+    return from(diary, tags, null);
   }
 }
