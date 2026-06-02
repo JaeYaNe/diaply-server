@@ -10,6 +10,8 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.web.bind.annotation.*;
 
 @Tag(name = "인증", description = "회원가입 / 로그인 / 토큰 갱신")
@@ -37,5 +39,13 @@ public class AuthController {
   public ResponseEntity<ApiResponse<TokenResponse>> refresh(
       @RequestHeader("Refresh-Token") String refreshToken) {
     return ResponseEntity.ok(ApiResponse.ok(authService.refresh(refreshToken)));
+  }
+
+  @Operation(summary = "로그아웃", description = "Refresh Token 무효화")
+  @PostMapping("/logout")
+  public ResponseEntity<ApiResponse<Void>> logout(
+      @AuthenticationPrincipal UserDetails userDetails) {
+    authService.logout(userDetails.getUsername());
+    return ResponseEntity.ok(ApiResponse.ok(null));
   }
 }

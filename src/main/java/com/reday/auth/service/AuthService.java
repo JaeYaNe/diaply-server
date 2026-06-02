@@ -9,4 +9,5 @@ public interface AuthService {
   TokenResponse signup(SignupRequest request);
   TokenResponse login(LoginRequest request);
   TokenResponse refresh(String refreshToken);
+  void logout(String userId);
 }

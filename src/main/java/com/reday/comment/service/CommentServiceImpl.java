@@ -7,7 +7,10 @@ import com.reday.comment.repository.CommentRepository;
 import com.reday.common.exception.CustomException;
 import com.reday.common.exception.ErrorCode;
 import com.reday.common.util.IdGenerator;
+import com.reday.diary.entity.Diary;
 import com.reday.diary.repository.DiaryRepository;
+import com.reday.notification.entity.NotificationType;
+import com.reday.notification.service.NotificationService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -22,20 +25,34 @@ public class CommentServiceImpl implements CommentService {
 
   private final CommentRepository commentRepository;
   private final DiaryRepository diaryRepository;
+  private final NotificationService notificationService;
 
   @Override
   @Transactional
   public CommentResponse addComment(String userId, String diaryId, CommentRequest request) {
-    if (!diaryRepository.existsById(diaryId)) {
-      throw new CustomException(ErrorCode.DIARY_NOT_FOUND);
-    }
+    Diary diary = diaryRepository.findById(diaryId)
+        .orElseThrow(() -> new CustomException(ErrorCode.DIARY_NOT_FOUND));
+
     Comment comment = Comment.builder()
         .id(IdGenerator.generate())
         .userId(userId)
         .diaryId(diaryId)
         .content(request.getContent())
         .build();
-    return CommentResponse.from(commentRepository.save(comment));
+    commentRepository.save(comment);
+
+    // 본인 일기에 본인이 댓글 달면 알림 제외
+    if (!diary.getUserId().equals(userId)) {
+      notificationService.create(
+          diary.getUserId(),
+          "COMMENT",
+          null,
+          diaryId,
+          "새 댓글이 달렸어요: " + truncate(request.getContent(), 50)
+      );
+    }
+
+    return CommentResponse.from(comment);
   }
 
   @Override
@@ -65,5 +82,10 @@ public class CommentServiceImpl implements CommentService {
       throw new CustomException(ErrorCode.COMMENT_ACCESS_DENIED);
     }
     return comment;
+  }
+
+  private String truncate(String text, int maxLen) {
+    if (text == null) return "";
+    return text.length() <= maxLen ? text : text.substring(0, maxLen) + "...";
   }
 }

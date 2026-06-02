@@ -3,6 +3,8 @@ package com.reday.diary.dto;
 import jakarta.validation.constraints.NotBlank;
 import lombok.Getter;
 
+import java.util.List;
+
 @Getter
 public class DiaryRequest {
 
@@ -14,4 +16,5 @@ public class DiaryRequest {
 
   private String groupId;
   private String emoji;
+  private List<String> tags;
 }

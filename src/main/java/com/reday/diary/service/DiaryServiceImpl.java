@@ -1,5 +1,6 @@
 package com.reday.diary.service;
 
+import com.reday.ai.dto.AiPersona;
 import com.reday.ai.service.AiService;
 import com.reday.common.exception.CustomException;
 import com.reday.common.exception.ErrorCode;
@@ -7,16 +8,25 @@ import com.reday.common.util.IdGenerator;
 import com.reday.diary.dto.DiaryRequest;
 import com.reday.diary.dto.DiaryResponse;
 import com.reday.diary.entity.Diary;
+import com.reday.diary.entity.DiaryTag;
+import com.reday.diary.entity.DiaryTagId;
+import com.reday.diary.entity.Tag;
 import com.reday.diary.mapper.DiaryMapper;
 import com.reday.diary.repository.DiaryRepository;
+import com.reday.diary.repository.DiaryTagRepository;
+import com.reday.diary.repository.TagRepository;
 import com.reday.group.repository.GroupMemberRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.stream.Collectors;
+
+
 
 @Service
 @RequiredArgsConstructor
@@ -27,6 +37,8 @@ public class DiaryServiceImpl implements DiaryService {
   private final DiaryMapper diaryMapper;
   private final GroupMemberRepository groupMemberRepository;
   private final AiService aiService;
+  private final TagRepository tagRepository;
+  private final DiaryTagRepository diaryTagRepository;
 
   @Override
   @Transactional
@@ -39,18 +51,22 @@ public class DiaryServiceImpl implements DiaryService {
         .content(request.getContent())
         .emoji(request.getEmoji())
         .build();
-    return DiaryResponse.from(diaryRepository.save(diary));
+    diaryRepository.save(diary);
+    List<String> tags = syncTags(diary.getId(), request.getTags());
+    return DiaryResponse.from(diary, tags);
   }
 
   @Override
   public DiaryResponse getDiary(String userId, String diaryId) {
-    return DiaryResponse.from(findDiaryWithAccess(userId, diaryId));
+    Diary diary = findDiaryWithAccess(userId, diaryId);
+    return DiaryResponse.from(diary, loadTagNames(diaryId));
   }
 
   @Override
   public List<DiaryResponse> getMyDiaries(String userId) {
     return diaryRepository.findByUserIdAndDelYnOrderByRegisterDateDesc(userId, "N").stream()
-        .map(DiaryResponse::from).collect(Collectors.toList());
+        .map(d -> DiaryResponse.from(d, loadTagNames(d.getId())))
+        .collect(Collectors.toList());
   }
 
   @Override
@@ -59,7 +75,8 @@ public class DiaryServiceImpl implements DiaryService {
       throw new CustomException(ErrorCode.GROUP_ACCESS_DENIED);
     }
     return diaryMapper.findGroupFeed(groupId).stream()
-        .map(DiaryResponse::from).collect(Collectors.toList());
+        .map(d -> DiaryResponse.from(d, loadTagNames(d.getId())))
+        .collect(Collectors.toList());
   }
 
   @Override
@@ -68,15 +85,18 @@ public class DiaryServiceImpl implements DiaryService {
     LocalDate to = from.withDayOfMonth(from.lengthOfMonth());
     return diaryRepository
         .findByUserIdAndRegisterDateBetweenAndDelYnOrderByRegisterDateDesc(userId, from, to, "N")
-        .stream().map(DiaryResponse::from).collect(Collectors.toList());
+        .stream()
+        .map(d -> DiaryResponse.from(d, loadTagNames(d.getId())))
+        .collect(Collectors.toList());
   }
 
   @Override
   @Transactional
   public DiaryResponse updateDiary(String userId, String diaryId, DiaryRequest request) {
     Diary diary = findDiaryWithAccess(userId, diaryId);
-    diary.update(request.getTitle(), request.getContent());
-    return DiaryResponse.from(diary);
+    diary.update(request.getTitle(), request.getContent(), request.getEmoji());
+    List<String> tags = syncTags(diaryId, request.getTags());
+    return DiaryResponse.from(diary, tags);
   }
 
   @Override
@@ -85,13 +105,19 @@ public class DiaryServiceImpl implements DiaryService {
     findDiaryWithAccess(userId, diaryId).delete();
   }
 
+  private static final int AI_DAILY_LIMIT = 10;
+
   @Override
   @Transactional
-  public DiaryResponse generateAiResult(String userId, String diaryId, com.reday.ai.dto.AiPersona persona) {
+  public DiaryResponse generateAiResult(String userId, String diaryId, AiPersona persona) {
+    long todayCount = diaryRepository.countTodayAiUsage(userId, LocalDate.now());
+    if (todayCount >= AI_DAILY_LIMIT) {
+      throw new CustomException(ErrorCode.AI_DAILY_LIMIT_EXCEEDED);
+    }
     Diary diary = findDiaryWithAccess(userId, diaryId);
     String result = aiService.generateReview(diary.getContent(), persona);
     diary.saveAiResult(result);
-    return DiaryResponse.from(diary);
+    return DiaryResponse.from(diary, loadTagNames(diaryId));
   }
 
   private Diary findDiaryWithAccess(String userId, String diaryId) {
@@ -105,5 +131,30 @@ public class DiaryServiceImpl implements DiaryService {
       }
     }
     return diary;
+  }
+
+  private List<String> loadTagNames(String diaryId) {
+    return diaryTagRepository.findTagNamesByDiaryId(diaryId);
+  }
+
+  /** 기존 태그 전부 교체. 태그명 소문자 정규화 후 tb_tag upsert → tb_diary_tag 재등록 */
+  private List<String> syncTags(String diaryId, List<String> tagNames) {
+    diaryTagRepository.deleteByIdDiaryId(diaryId);
+    if (tagNames == null || tagNames.isEmpty()) return Collections.emptyList();
+
+    List<String> saved = new ArrayList<>();
+    for (String raw : tagNames) {
+      String name = raw.trim().replaceFirst("^#", "").toLowerCase();
+      if (name.isEmpty()) continue;
+
+      Tag tag = tagRepository.findByTagNm(name)
+          .orElseGet(() -> tagRepository.save(
+              Tag.builder().id(IdGenerator.generate()).tagNm(name).build()));
+
+      diaryTagRepository.save(
+          DiaryTag.builder().id(new DiaryTagId(diaryId, tag.getId())).build());
+      saved.add(name);
+    }
+    return saved;
   }
 }

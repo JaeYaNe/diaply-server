@@ -1,5 +1,6 @@
 # 환경변수 (API 키 포함)
 .env
+.env.example
 
 # 빌드
 target/

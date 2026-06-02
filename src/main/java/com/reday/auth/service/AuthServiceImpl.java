@@ -3,16 +3,24 @@ package com.reday.auth.service;
 import com.reday.auth.dto.LoginRequest;
 import com.reday.auth.dto.SignupRequest;
 import com.reday.auth.dto.TokenResponse;
+import com.reday.auth.entity.RefreshToken;
 import com.reday.auth.jwt.JwtTokenProvider;
+import com.reday.auth.repository.RefreshTokenRepository;
 import com.reday.common.exception.CustomException;
 import com.reday.common.exception.ErrorCode;
 import com.reday.common.util.IdGenerator;
 import com.reday.member.entity.Member;
 import com.reday.member.repository.MemberRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.time.LocalDateTime;
 
 @Service
 @RequiredArgsConstructor
@@ -22,6 +30,10 @@ public class AuthServiceImpl implements AuthService {
   private final MemberRepository memberRepository;
   private final PasswordEncoder passwordEncoder;
   private final JwtTokenProvider jwtTokenProvider;
+  private final RefreshTokenRepository refreshTokenRepository;
+
+  @Value("${jwt.refresh-expiration-ms}")
+  private long refreshExpirationMs;
 
   @Override
   @Transactional
@@ -45,6 +57,7 @@ public class AuthServiceImpl implements AuthService {
   }
 
   @Override
+  @Transactional
   public TokenResponse login(LoginRequest request) {
     Member member = memberRepository.findByLoginIdAndDelYn(request.getLoginId(), "N")
         .orElseThrow(() -> new CustomException(ErrorCode.MEMBER_NOT_FOUND));
@@ -57,23 +70,73 @@ public class AuthServiceImpl implements AuthService {
   }
 
   @Override
-  public TokenResponse refresh(String refreshToken) {
-    if (!jwtTokenProvider.validateToken(refreshToken)) {
+  @Transactional
+  public TokenResponse refresh(String rawRefreshToken) {
+    if (!jwtTokenProvider.validateToken(rawRefreshToken)) {
       throw new CustomException(ErrorCode.INVALID_TOKEN);
     }
-    String userId = jwtTokenProvider.getUserIdFromToken(refreshToken);
+
+    String userId = jwtTokenProvider.getUserIdFromToken(rawRefreshToken);
+    RefreshToken stored = refreshTokenRepository.findById(userId)
+        .orElseThrow(() -> new CustomException(ErrorCode.REFRESH_TOKEN_NOT_FOUND));
+
+    if (stored.isExpired()) {
+      refreshTokenRepository.delete(stored);
+      throw new CustomException(ErrorCode.REFRESH_TOKEN_EXPIRED);
+    }
+
+    if (!stored.getTokenHash().equals(hash(rawRefreshToken))) {
+      // 토큰 재사용 공격 감지 → 저장된 토큰 무효화
+      refreshTokenRepository.delete(stored);
+      throw new CustomException(ErrorCode.INVALID_TOKEN);
+    }
+
     Member member = memberRepository.findById(userId)
         .orElseThrow(() -> new CustomException(ErrorCode.MEMBER_NOT_FOUND));
 
     return buildTokenResponse(member);
   }
 
+  @Override
+  @Transactional
+  public void logout(String userId) {
+    refreshTokenRepository.deleteById(userId);
+  }
+
   private TokenResponse buildTokenResponse(Member member) {
+    String accessToken  = jwtTokenProvider.generateAccessToken(member.getId(), member.getLoginId());
+    String refreshToken = jwtTokenProvider.generateRefreshToken(member.getId(), member.getLoginId());
+
+    LocalDateTime expiresAt = LocalDateTime.now()
+        .plusSeconds(refreshExpirationMs / 1000);
+
+    RefreshToken entity = refreshTokenRepository.findById(member.getId())
+        .map(rt -> { rt.rotate(hash(refreshToken), expiresAt); return rt; })
+        .orElseGet(() -> RefreshToken.builder()
+            .userId(member.getId())
+            .tokenHash(hash(refreshToken))
+            .expiresAt(expiresAt)
+            .build());
+
+    refreshTokenRepository.save(entity);
+
     return TokenResponse.builder()
-        .accessToken(jwtTokenProvider.generateAccessToken(member.getId(), member.getLoginId()))
-        .refreshToken(jwtTokenProvider.generateRefreshToken(member.getId(), member.getLoginId()))
+        .accessToken(accessToken)
+        .refreshToken(refreshToken)
         .userId(member.getId())
         .nickNm(member.getNickNm())
         .build();
+  }
+
+  private String hash(String token) {
+    try {
+      MessageDigest md = MessageDigest.getInstance("SHA-256");
+      byte[] bytes = md.digest(token.getBytes(StandardCharsets.UTF_8));
+      StringBuilder sb = new StringBuilder();
+      for (byte b : bytes) sb.append(String.format("%02x", b));
+      return sb.toString();
+    } catch (NoSuchAlgorithmException e) {
+      throw new RuntimeException("SHA-256 unavailable", e);
+    }
   }
 }

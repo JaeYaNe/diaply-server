@@ -88,7 +88,7 @@ public class DiaryController {
   }
 
   @Operation(summary = "AI 총평 생성",
-      description = "페르소나: OFFICIAL(공문서,기본), HISTORICAL(사극톤), LOVER(연인), BUTLER(비서) → Gemini | SPICY(맛있게매운맛), HELL(지옥맛), LOVER_ADULT(연인+19) → Grok")
+      description = "페르소나: OFFICIAL(공문서,기본), HISTORICAL(사극톤), BUTLER(집사) → DeepSeek/Gemini | SPICY(매운맛) → Grok/DeepSeek")
   @PostMapping("/{diaryId}/ai-result")
   public ResponseEntity<ApiResponse<DiaryResponse>> generateAiResult(
       @AuthenticationPrincipal UserDetails userDetails,
