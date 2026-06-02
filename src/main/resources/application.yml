@@ -58,6 +58,12 @@ aws:
     bucket: ${AWS_S3_BUCKET:reday-bucket}
     region: ${AWS_REGION:ap-northeast-2}
 
+supabase:
+  project-url: ${SUPABASE_PROJECT_URL}
+  service-role-key: ${SUPABASE_SERVICE_ROLE_KEY}
+  storage:
+    bucket: ${SUPABASE_STORAGE_BUCKET:reday-diary}
+
 allowed:
   origins: ${ALLOWED_ORIGINS:http://localhost:5173,http://localhost:5174,http://localhost:5175}
 

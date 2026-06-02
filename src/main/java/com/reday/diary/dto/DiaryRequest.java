@@ -17,4 +17,5 @@ public class DiaryRequest {
   private String groupId;
   private String emoji;
   private List<String> tags;
+  private String fileGrpId;
 }

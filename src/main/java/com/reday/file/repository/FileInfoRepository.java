@@ -1,0 +1,11 @@
+package com.reday.file.repository;
+
+import com.reday.file.entity.FileInfo;
+import org.springframework.data.jpa.repository.JpaRepository;
+
+import java.util.Optional;
+
+public interface FileInfoRepository extends JpaRepository<FileInfo, String> {
+
+  Optional<FileInfo> findFirstByFileGrpId(String fileGrpId);
+}
