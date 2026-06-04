@@ -15,8 +15,10 @@ import com.reday.diary.mapper.DiaryMapper;
 import com.reday.diary.repository.DiaryRepository;
 import com.reday.diary.repository.DiaryTagRepository;
 import com.reday.diary.repository.TagRepository;
+import com.reday.comment.repository.CommentRepository;
 import com.reday.file.repository.FileInfoRepository;
 import com.reday.group.repository.GroupMemberRepository;
+import com.reday.member.repository.MemberRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -41,6 +43,8 @@ public class DiaryServiceImpl implements DiaryService {
   private final TagRepository tagRepository;
   private final DiaryTagRepository diaryTagRepository;
   private final FileInfoRepository fileInfoRepository;
+  private final MemberRepository memberRepository;
+  private final CommentRepository commentRepository;
 
   @Override
   @Transactional
@@ -124,7 +128,10 @@ public class DiaryServiceImpl implements DiaryService {
   }
 
   private DiaryResponse toResponse(Diary diary) {
-    return DiaryResponse.from(diary, loadTagNames(diary.getId()), loadImageUrl(diary.getFileGrpId()));
+    String nickNm = memberRepository.findById(diary.getUserId())
+        .map(m -> m.getNickNm()).orElse(null);
+    long commentCount = commentRepository.countByDiaryIdAndDelYn(diary.getId(), "N");
+    return DiaryResponse.from(diary, loadTagNames(diary.getId()), loadImageUrl(diary.getFileGrpId()), nickNm, commentCount);
   }
 
   private Diary findDiaryWithAccess(String userId, String diaryId) {

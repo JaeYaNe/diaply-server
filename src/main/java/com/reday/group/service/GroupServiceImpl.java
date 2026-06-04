@@ -3,6 +3,8 @@ package com.reday.group.service;
 import com.reday.common.exception.CustomException;
 import com.reday.common.exception.ErrorCode;
 import com.reday.common.util.IdGenerator;
+import com.reday.diary.entity.Diary;
+import com.reday.diary.repository.DiaryRepository;
 import com.reday.group.dto.GroupRequest;
 import com.reday.group.dto.GroupResponse;
 import com.reday.group.entity.Group;
@@ -10,9 +12,11 @@ import com.reday.group.entity.GroupMember;
 import com.reday.group.repository.GroupMemberRepository;
 import com.reday.group.repository.GroupRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.stream.Collectors;
@@ -24,6 +28,7 @@ public class GroupServiceImpl implements GroupService {
 
   private final GroupRepository groupRepository;
   private final GroupMemberRepository groupMemberRepository;
+  private final DiaryRepository diaryRepository;
 
   @Override
   @Transactional
@@ -77,7 +82,7 @@ public class GroupServiceImpl implements GroupService {
   public List<GroupResponse> getMyGroups(String userId) {
     return groupMemberRepository.findByIdUserIdAndDelYn(userId, "N").stream()
         .map(gm -> groupRepository.findById(gm.getGroupId())
-            .map(GroupResponse::from)
+            .map(this::buildGroupResponse)
             .orElse(null))
         .filter(g -> g != null)
         .collect(Collectors.toList());
@@ -88,7 +93,17 @@ public class GroupServiceImpl implements GroupService {
     if (!groupMemberRepository.existsByIdGroupIdAndIdUserIdAndDelYn(groupId, userId, "N")) {
       throw new CustomException(ErrorCode.GROUP_ACCESS_DENIED);
     }
-    return GroupResponse.from(findGroup(groupId));
+    return buildGroupResponse(findGroup(groupId));
+  }
+
+  private GroupResponse buildGroupResponse(Group group) {
+    long memberCount = groupMemberRepository.countByIdGroupIdAndDelYn(group.getId(), "N");
+    long todayCount = diaryRepository.countTodayWritersByGroupId(group.getId(), LocalDate.now());
+    List<Diary> latest = diaryRepository.findByGroupIdAndDelYnOrderByRegisterDateDesc(
+        group.getId(), "N", PageRequest.of(0, 1));
+    String latestTitle = latest.isEmpty() ? null : latest.get(0).getTitle();
+    String latestContent = latest.isEmpty() ? null : latest.get(0).getContent();
+    return GroupResponse.from(group, memberCount, todayCount, latestTitle, latestContent);
   }
 
   private Group findGroup(String groupId) {
