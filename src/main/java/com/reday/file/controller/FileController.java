@@ -12,6 +12,7 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
@@ -28,8 +29,9 @@ public class FileController {
   @PostMapping(value = "/diary-image", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
   public ResponseEntity<ApiResponse<FileResponse>> uploadDiaryImage(
       @AuthenticationPrincipal UserDetails userDetails,
-      @RequestPart("file") MultipartFile file) {
+      @RequestPart("file") MultipartFile file,
+      @RequestParam(required = false) String fileGrpId) {
     return ResponseEntity.ok(
-        ApiResponse.ok(fileService.uploadDiaryImage(userDetails.getUsername(), file)));
+        ApiResponse.ok(fileService.uploadDiaryImage(userDetails.getUsername(), file, fileGrpId)));
   }
 }

@@ -60,7 +60,7 @@ public class DiaryServiceImpl implements DiaryService {
         .build();
     Diary saved = diaryRepository.saveAndFlush(diary);
     List<String> tags = syncTags(saved.getId(), request.getTags());
-    return DiaryResponse.from(saved, tags, loadImageUrl(saved.getFileGrpId()));
+    return DiaryResponse.from(saved, tags, loadImageUrls(saved.getFileGrpId()));
   }
 
   @Override
@@ -103,7 +103,7 @@ public class DiaryServiceImpl implements DiaryService {
     Diary diary = findDiaryWithAccess(userId, diaryId);
     diary.update(request.getTitle(), request.getContent(), request.getEmoji(), request.getFileGrpId());
     List<String> tags = syncTags(diaryId, request.getTags());
-    return DiaryResponse.from(diary, tags, loadImageUrl(diary.getFileGrpId()));
+    return DiaryResponse.from(diary, tags, loadImageUrls(diary.getFileGrpId()));
   }
 
   @Override
@@ -131,7 +131,7 @@ public class DiaryServiceImpl implements DiaryService {
     String nickNm = memberRepository.findById(diary.getUserId())
         .map(m -> m.getNickNm()).orElse(null);
     long commentCount = commentRepository.countByDiaryIdAndDelYn(diary.getId(), "N");
-    return DiaryResponse.from(diary, loadTagNames(diary.getId()), loadImageUrl(diary.getFileGrpId()), nickNm, commentCount);
+    return DiaryResponse.from(diary, loadTagNames(diary.getId()), loadImageUrls(diary.getFileGrpId()), nickNm, commentCount);
   }
 
   private Diary findDiaryWithAccess(String userId, String diaryId) {
@@ -151,11 +151,10 @@ public class DiaryServiceImpl implements DiaryService {
     return diaryTagRepository.findTagNamesByDiaryId(diaryId);
   }
 
-  private String loadImageUrl(String fileGrpId) {
-    if (fileGrpId == null) return null;
-    return fileInfoRepository.findFirstByFileGrpId(fileGrpId)
-        .map(f -> f.getFileNm())
-        .orElse(null);
+  private List<String> loadImageUrls(String fileGrpId) {
+    if (fileGrpId == null) return Collections.emptyList();
+    return fileInfoRepository.findAllByFileGrpIdOrderByRegisterDate(fileGrpId)
+        .stream().map(f -> f.getFileNm()).collect(Collectors.toList());
   }
 
   /** 기존 태그 전부 교체. 태그명 소문자 정규화 후 tb_tag upsert → tb_diary_tag 재등록 */

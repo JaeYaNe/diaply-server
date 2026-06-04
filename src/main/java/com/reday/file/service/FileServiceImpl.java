@@ -35,7 +35,7 @@ public class FileServiceImpl implements FileService {
 
   @Override
   @Transactional
-  public FileResponse uploadDiaryImage(String userId, MultipartFile file) {
+  public FileResponse uploadDiaryImage(String userId, MultipartFile file, String existingFileGrpId) {
     String contentType = file.getContentType();
     if (contentType == null || !ALLOWED_TYPES.containsKey(contentType)) {
       throw new CustomException(ErrorCode.FILE_INVALID_TYPE);
@@ -45,7 +45,9 @@ public class FileServiceImpl implements FileService {
     }
 
     String fileId    = IdGenerator.generate();
-    String fileGrpId = IdGenerator.generate();
+    String fileGrpId = (existingFileGrpId != null && !existingFileGrpId.isBlank())
+        ? existingFileGrpId
+        : IdGenerator.generate();
     String ext       = ALLOWED_TYPES.get(contentType);
     String objectPath = "diary-images/" + userId + "/" + fileId + "." + ext;
 
@@ -58,7 +60,9 @@ public class FileServiceImpl implements FileService {
 
     String imageUrl = storageClient.upload(objectPath, data, contentType);
 
-    fileGroupRepository.save(FileGroup.builder().id(fileGrpId).build());
+    if (existingFileGrpId == null || existingFileGrpId.isBlank()) {
+      fileGroupRepository.save(FileGroup.builder().id(fileGrpId).build());
+    }
     fileInfoRepository.save(FileInfo.builder()
         .id(fileId)
         .fileGrpId(fileGrpId)
