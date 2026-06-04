@@ -6,6 +6,7 @@ import com.reday.common.util.IdGenerator;
 import com.reday.diary.entity.Diary;
 import com.reday.diary.repository.DiaryRepository;
 import com.reday.group.dto.GroupRequest;
+import com.reday.member.repository.MemberRepository;
 import com.reday.group.dto.GroupResponse;
 import com.reday.group.entity.Group;
 import com.reday.group.entity.GroupMember;
@@ -18,6 +19,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.stream.Collectors;
 
@@ -29,6 +31,7 @@ public class GroupServiceImpl implements GroupService {
   private final GroupRepository groupRepository;
   private final GroupMemberRepository groupMemberRepository;
   private final DiaryRepository diaryRepository;
+  private final MemberRepository memberRepository;
 
   @Override
   @Transactional
@@ -97,13 +100,28 @@ public class GroupServiceImpl implements GroupService {
   }
 
   private GroupResponse buildGroupResponse(Group group) {
-    long memberCount = groupMemberRepository.countByIdGroupIdAndDelYn(group.getId(), "N");
-    long todayCount = diaryRepository.countTodayWritersByGroupId(group.getId(), LocalDate.now());
+    List<GroupMember> members = groupMemberRepository.findByIdGroupIdAndDelYn(group.getId(), "N");
+    long memberCount = members.size();
+
+    Set<String> todayWriterIds = diaryRepository
+        .findByGroupIdAndRegisterDateAndDelYn(group.getId(), LocalDate.now(), "N")
+        .stream().map(Diary::getUserId).collect(Collectors.toSet());
+
+    long todayCount = todayWriterIds.size();
+
+    List<String> nonWriterNames = members.stream()
+        .filter(gm -> !todayWriterIds.contains(gm.getUserId()))
+        .map(gm -> memberRepository.findById(gm.getUserId())
+            .map(m -> m.getNickNm()).orElse(null))
+        .filter(name -> name != null)
+        .collect(Collectors.toList());
+
     List<Diary> latest = diaryRepository.findByGroupIdAndDelYnOrderByRegisterDateDesc(
         group.getId(), "N", PageRequest.of(0, 1));
     String latestTitle = latest.isEmpty() ? null : latest.get(0).getTitle();
     String latestContent = latest.isEmpty() ? null : latest.get(0).getContent();
-    return GroupResponse.from(group, memberCount, todayCount, latestTitle, latestContent);
+
+    return GroupResponse.from(group, memberCount, todayCount, latestTitle, latestContent, nonWriterNames);
   }
 
   private Group findGroup(String groupId) {
