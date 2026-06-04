@@ -9,9 +9,11 @@ import com.reday.common.exception.ErrorCode;
 import com.reday.common.util.IdGenerator;
 import com.reday.diary.entity.Diary;
 import com.reday.diary.repository.DiaryRepository;
+import com.reday.group.repository.GroupMemberRepository;
 import com.reday.member.repository.MemberRepository;
 import com.reday.notification.service.NotificationService;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -19,6 +21,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
@@ -26,6 +29,7 @@ public class CommentServiceImpl implements CommentService {
 
   private final CommentRepository commentRepository;
   private final DiaryRepository diaryRepository;
+  private final GroupMemberRepository groupMemberRepository;
   private final MemberRepository memberRepository;
   private final NotificationService notificationService;
 
@@ -34,6 +38,14 @@ public class CommentServiceImpl implements CommentService {
   public CommentResponse addComment(String userId, String diaryId, CommentRequest request) {
     Diary diary = diaryRepository.findById(diaryId)
         .orElseThrow(() -> new CustomException(ErrorCode.DIARY_NOT_FOUND));
+
+    // 본인 일기이거나 같은 그룹 멤버만 댓글 가능
+    if (!diary.getUserId().equals(userId)) {
+      if (diary.getGroupId() == null ||
+          !groupMemberRepository.existsByIdGroupIdAndIdUserIdAndDelYn(diary.getGroupId(), userId, "N")) {
+        throw new CustomException(ErrorCode.DIARY_ACCESS_DENIED);
+      }
+    }
 
     Comment comment = Comment.builder()
         .id(IdGenerator.generate())
@@ -44,15 +56,19 @@ public class CommentServiceImpl implements CommentService {
     Comment saved = commentRepository.saveAndFlush(comment);
     String nickNm = memberRepository.findById(userId).map(m -> m.getNickNm()).orElse(userId);
 
-    // 본인 일기에 본인이 댓글 달면 알림 제외
+    // 본인 일기에 본인이 댓글 달면 알림 제외 — 알림 실패 시 댓글에 영향 없도록 try-catch
     if (!diary.getUserId().equals(userId)) {
-      notificationService.create(
-          diary.getUserId(),
-          "COMMENT",
-          null,
-          diaryId,
-          "새 댓글이 달렸어요: " + truncate(request.getContent(), 50)
-      );
+      try {
+        notificationService.create(
+            diary.getUserId(),
+            "COMMENT",
+            null,
+            diaryId,
+            "새 댓글이 달렸어요: " + truncate(request.getContent(), 50)
+        );
+      } catch (Exception e) {
+        log.warn("댓글 알림 생성 실패 (댓글은 저장됨): {}", e.getMessage());
+      }
     }
 
     return CommentResponse.from(saved, nickNm);

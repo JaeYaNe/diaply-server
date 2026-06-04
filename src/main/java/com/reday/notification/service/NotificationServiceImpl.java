@@ -8,6 +8,7 @@ import com.reday.notification.entity.Notification;
 import com.reday.notification.repository.NotificationRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
@@ -21,7 +22,7 @@ public class NotificationServiceImpl implements NotificationService {
   private final NotificationRepository notificationRepository;
 
   @Override
-  @Transactional
+  @Transactional(propagation = Propagation.REQUIRES_NEW)
   public void create(String userId, String typeId, String groupId, String diaryId, String content) {
     notificationRepository.save(Notification.builder()
         .id(IdGenerator.generate())
