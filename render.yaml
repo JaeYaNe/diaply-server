@@ -27,6 +27,12 @@ services:
         sync: false
       - key: DEEPSEEK_MODEL
         value: deepseek-chat
+      - key: SUPABASE_PROJECT_URL
+        sync: false
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
+      - key: SUPABASE_STORAGE_BUCKET
+        value: reday-diary
       - key: AWS_ACCESS_KEY
         sync: false
       - key: AWS_SECRET_KEY
