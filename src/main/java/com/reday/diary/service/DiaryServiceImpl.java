@@ -1,6 +1,5 @@
 package com.reday.diary.service;
 
-import com.reday.ai.dto.AiPersona;
 import com.reday.ai.service.AiService;
 import com.reday.common.exception.CustomException;
 import com.reday.common.exception.ErrorCode;
@@ -18,6 +17,7 @@ import com.reday.diary.repository.TagRepository;
 import com.reday.comment.repository.CommentRepository;
 import com.reday.file.repository.FileInfoRepository;
 import com.reday.group.repository.GroupMemberRepository;
+import com.reday.member.entity.Member;
 import com.reday.member.repository.MemberRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -116,22 +116,33 @@ public class DiaryServiceImpl implements DiaryService {
 
   @Override
   @Transactional
-  public DiaryResponse generateAiResult(String userId, String diaryId, AiPersona persona) {
+  public DiaryResponse generateAiResult(String userId, String diaryId, String personaId) {
     long todayCount = diaryRepository.countTodayAiUsage(userId, LocalDate.now());
     if (todayCount >= AI_DAILY_LIMIT) {
       throw new CustomException(ErrorCode.AI_DAILY_LIMIT_EXCEEDED);
     }
     Diary diary = findDiaryWithAccess(userId, diaryId);
-    String result = aiService.generateReview(diary.getContent(), persona);
+    String result = aiService.generateReview(diary.getContent(), personaId);
     diary.saveAiResult(result);
     return toResponse(diary);
   }
 
   private DiaryResponse toResponse(Diary diary) {
-    String nickNm = memberRepository.findById(diary.getUserId())
-        .map(m -> m.getNickNm()).orElse(null);
+    Member member = memberRepository.findById(diary.getUserId()).orElse(null);
+    String nickNm          = member != null ? member.getNickNm() : null;
+    String profileIcon     = member != null ? member.getProfileIcon() : null;
+    String profileImageUrl = loadProfileImageUrl(member);
     long commentCount = commentRepository.countByDiaryIdAndDelYn(diary.getId(), "N");
-    return DiaryResponse.from(diary, loadTagNames(diary.getId()), loadImageUrls(diary.getFileGrpId()), nickNm, commentCount);
+    return DiaryResponse.from(
+        diary, loadTagNames(diary.getId()), loadImageUrls(diary.getFileGrpId()),
+        nickNm, profileIcon, profileImageUrl, commentCount);
+  }
+
+  private String loadProfileImageUrl(Member member) {
+    if (member == null || member.getFileId() == null) return null;
+    return fileInfoRepository.findById(member.getFileId())
+        .map(f -> f.getFileNm())
+        .orElse(null);
   }
 
   private Diary findDiaryWithAccess(String userId, String diaryId) {
@@ -157,7 +168,6 @@ public class DiaryServiceImpl implements DiaryService {
         .stream().map(f -> f.getFileNm()).collect(Collectors.toList());
   }
 
-  /** 기존 태그 전부 교체. 태그명 소문자 정규화 후 tb_tag upsert → tb_diary_tag 재등록 */
   private List<String> syncTags(String diaryId, List<String> tagNames) {
     diaryTagRepository.deleteByIdDiaryId(diaryId);
     if (tagNames == null || tagNames.isEmpty()) return Collections.emptyList();
