@@ -14,6 +14,8 @@ public class DiaryResponse {
 
   private String diaryId;
   private String userId;
+  private String nickNm;
+  private long commentCount;
   private String groupId;
   private String title;
   private String content;
@@ -25,10 +27,12 @@ public class DiaryResponse {
   private LocalDate registerDate;
   private LocalDate updateDate;
 
-  public static DiaryResponse from(Diary diary, List<String> tags, String imageUrl) {
+  public static DiaryResponse from(Diary diary, List<String> tags, String imageUrl, String nickNm, long commentCount) {
     return DiaryResponse.builder()
         .diaryId(diary.getId())
         .userId(diary.getUserId())
+        .nickNm(nickNm)
+        .commentCount(commentCount)
         .groupId(diary.getGroupId())
         .title(diary.getTitle())
         .content(diary.getContent())
@@ -42,7 +46,11 @@ public class DiaryResponse {
         .build();
   }
 
+  public static DiaryResponse from(Diary diary, List<String> tags, String imageUrl) {
+    return from(diary, tags, imageUrl, null, 0);
+  }
+
   public static DiaryResponse from(Diary diary, List<String> tags) {
-    return from(diary, tags, null);
+    return from(diary, tags, null, null, 0);
   }
 }

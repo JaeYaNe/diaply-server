@@ -54,4 +54,13 @@ public class NotificationController {
     notificationService.markAllAsRead(userDetails.getUsername());
     return ResponseEntity.ok(ApiResponse.ok(null));
   }
+
+  @Operation(summary = "그룹 콕 찌르기 - 오늘 미작성 멤버에게 알림")
+  @PostMapping("/poke/group/{groupId}")
+  public ResponseEntity<ApiResponse<Void>> pokeGroup(
+      @AuthenticationPrincipal UserDetails userDetails,
+      @PathVariable String groupId) {
+    notificationService.pokeGroup(userDetails.getUsername(), groupId);
+    return ResponseEntity.ok(ApiResponse.ok(null));
+  }
 }

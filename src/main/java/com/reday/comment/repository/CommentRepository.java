@@ -8,4 +8,5 @@ import java.util.List;
 public interface CommentRepository extends JpaRepository<Comment, String> {
 
   List<Comment> findByDiaryIdAndDelYnOrderByRegisterDateAsc(String diaryId, String delYn);
+  long countByDiaryIdAndDelYn(String diaryId, String delYn);
 }
