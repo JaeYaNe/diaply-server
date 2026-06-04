@@ -44,6 +44,7 @@ public enum ErrorCode {
   AI_QUOTA_EXCEEDED(HttpStatus.SERVICE_UNAVAILABLE, "AI_002", "AI 서비스 사용량이 초과되었습니다. 잠시 후 다시 시도해주세요."),
   AI_DAILY_LIMIT_EXCEEDED(HttpStatus.TOO_MANY_REQUESTS, "AI_003", "AI 총평은 하루 10회까지 사용할 수 있습니다."),
   AI_PROMPT_INJECTION(HttpStatus.BAD_REQUEST, "AI_004", "일기 내용에 허용되지 않는 표현이 포함되어 있습니다."),
+  AI_PERSONA_NOT_FOUND(HttpStatus.NOT_FOUND, "AI_005", "존재하지 않는 AI 페르소나입니다."),
 
   // 알림
   NOTIFICATION_NOT_FOUND(HttpStatus.NOT_FOUND, "NOTI_001", "존재하지 않는 알림입니다."),

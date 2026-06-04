@@ -1,6 +1,5 @@
 package com.reday.diary.controller;
 
-import com.reday.ai.dto.AiPersona;
 import com.reday.common.dto.ApiResponse;
 import com.reday.diary.dto.DiaryRequest;
 import com.reday.diary.dto.DiaryResponse;
@@ -88,13 +87,13 @@ public class DiaryController {
   }
 
   @Operation(summary = "AI 총평 생성",
-      description = "페르소나: OFFICIAL(공문서,기본), HISTORICAL(사극톤), BUTLER(집사) → DeepSeek/Gemini | SPICY(매운맛) → Grok/DeepSeek")
+      description = "personaId: DB의 tb_ai_persona.persona_id 값 (OFFICIAL/HISTORICAL/BUTLER/SPICY 등)")
   @PostMapping("/{diaryId}/ai-result")
   public ResponseEntity<ApiResponse<DiaryResponse>> generateAiResult(
       @AuthenticationPrincipal UserDetails userDetails,
       @PathVariable String diaryId,
-      @RequestParam(defaultValue = "OFFICIAL") AiPersona persona) {
+      @RequestParam(defaultValue = "OFFICIAL") String personaId) {
     return ResponseEntity.ok(
-        ApiResponse.ok(diaryService.generateAiResult(userDetails.getUsername(), diaryId, persona)));
+        ApiResponse.ok(diaryService.generateAiResult(userDetails.getUsername(), diaryId, personaId)));
   }
 }

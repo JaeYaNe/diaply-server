@@ -15,6 +15,8 @@ public class DiaryResponse {
   private String diaryId;
   private String userId;
   private String nickNm;
+  private String profileIcon;
+  private String profileImageUrl;
   private long commentCount;
   private String groupId;
   private String title;
@@ -28,12 +30,16 @@ public class DiaryResponse {
   private LocalDate registerDate;
   private LocalDate updateDate;
 
-  public static DiaryResponse from(Diary diary, List<String> tags, List<String> imageUrls, String nickNm, long commentCount) {
+  public static DiaryResponse from(
+      Diary diary, List<String> tags, List<String> imageUrls,
+      String nickNm, String profileIcon, String profileImageUrl, long commentCount) {
     String first = (imageUrls != null && !imageUrls.isEmpty()) ? imageUrls.get(0) : null;
     return DiaryResponse.builder()
         .diaryId(diary.getId())
         .userId(diary.getUserId())
         .nickNm(nickNm)
+        .profileIcon(profileIcon)
+        .profileImageUrl(profileImageUrl)
         .commentCount(commentCount)
         .groupId(diary.getGroupId())
         .title(diary.getTitle())
@@ -49,11 +55,15 @@ public class DiaryResponse {
         .build();
   }
 
+  public static DiaryResponse from(Diary diary, List<String> tags, List<String> imageUrls, String nickNm, long commentCount) {
+    return from(diary, tags, imageUrls, nickNm, null, null, commentCount);
+  }
+
   public static DiaryResponse from(Diary diary, List<String> tags, List<String> imageUrls) {
-    return from(diary, tags, imageUrls, null, 0);
+    return from(diary, tags, imageUrls, null, null, null, 0);
   }
 
   public static DiaryResponse from(Diary diary, List<String> tags) {
-    return from(diary, tags, Collections.emptyList(), null, 0);
+    return from(diary, tags, Collections.emptyList(), null, null, null, 0);
   }
 }

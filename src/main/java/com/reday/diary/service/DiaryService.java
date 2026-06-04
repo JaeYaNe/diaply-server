@@ -14,5 +14,5 @@ public interface DiaryService {
   List<DiaryResponse> getCalendar(String userId, int year, int month);
   DiaryResponse updateDiary(String userId, String diaryId, DiaryRequest request);
   void deleteDiary(String userId, String diaryId);
-  DiaryResponse generateAiResult(String userId, String diaryId, com.reday.ai.dto.AiPersona persona);
+  DiaryResponse generateAiResult(String userId, String diaryId, String personaId);
 }
