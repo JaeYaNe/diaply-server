@@ -5,6 +5,7 @@ import lombok.Builder;
 import lombok.Getter;
 
 import java.time.LocalDate;
+import java.util.List;
 
 @Getter
 @Builder
@@ -18,8 +19,10 @@ public class GroupResponse {
   private long todayDiaryCount;
   private String latestDiaryTitle;
   private String latestDiaryContent;
+  private List<String> nonWriterNames;
 
-  public static GroupResponse from(Group group, long memberCount, long todayDiaryCount, String latestDiaryTitle, String latestDiaryContent) {
+  public static GroupResponse from(Group group, long memberCount, long todayDiaryCount,
+      String latestDiaryTitle, String latestDiaryContent, List<String> nonWriterNames) {
     return GroupResponse.builder()
         .groupId(group.getId())
         .groupNm(group.getGroupNm())
@@ -29,10 +32,11 @@ public class GroupResponse {
         .todayDiaryCount(todayDiaryCount)
         .latestDiaryTitle(latestDiaryTitle)
         .latestDiaryContent(latestDiaryContent)
+        .nonWriterNames(nonWriterNames)
         .build();
   }
 
   public static GroupResponse from(Group group) {
-    return from(group, 0, 0, null, null);
+    return from(group, 0, 0, null, null, List.of());
   }
 }
