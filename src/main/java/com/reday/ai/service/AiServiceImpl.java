@@ -21,7 +21,7 @@ import java.util.stream.Collectors;
 @Service
 public class AiServiceImpl implements AiService {
 
-  private static final int MAX_RESULT_LENGTH = 100;
+  private static final int MAX_RESULT_LENGTH = 500;
 
   private final WebClient grokClient;
   private final WebClient deepseekClient;
@@ -153,7 +153,7 @@ public class AiServiceImpl implements AiService {
             GrokRequest.Message.builder().role("system").content(systemPrompt).build(),
             GrokRequest.Message.builder().role("user").content(userMessage).build()
         ))
-        .max_tokens(200)
+        .max_tokens(500)
         .temperature(0.7)
         .build();
 
