@@ -5,7 +5,10 @@ import com.reday.common.exception.ErrorCode;
 import com.reday.common.util.IdGenerator;
 import com.reday.diary.entity.Diary;
 import com.reday.diary.repository.DiaryRepository;
+import com.reday.file.repository.FileInfoRepository;
+import com.reday.group.dto.GroupMemberResponse;
 import com.reday.group.dto.GroupRequest;
+import com.reday.member.entity.Member;
 import com.reday.member.repository.MemberRepository;
 import com.reday.group.dto.GroupResponse;
 import com.reday.group.entity.Group;
@@ -32,6 +35,7 @@ public class GroupServiceImpl implements GroupService {
   private final GroupMemberRepository groupMemberRepository;
   private final DiaryRepository diaryRepository;
   private final MemberRepository memberRepository;
+  private final FileInfoRepository fileInfoRepository;
 
   @Override
   @Transactional
@@ -97,6 +101,32 @@ public class GroupServiceImpl implements GroupService {
       throw new CustomException(ErrorCode.GROUP_ACCESS_DENIED);
     }
     return buildGroupResponse(findGroup(groupId));
+  }
+
+  @Override
+  public List<GroupMemberResponse> getGroupMembers(String userId, String groupId) {
+    if (!groupMemberRepository.existsByIdGroupIdAndIdUserIdAndDelYn(groupId, userId, "N")) {
+      throw new CustomException(ErrorCode.GROUP_ACCESS_DENIED);
+    }
+
+    Set<String> todayWriterIds = diaryRepository
+        .findByGroupIdAndRegisterDateAndDelYn(groupId, LocalDate.now(), "N")
+        .stream().map(Diary::getUserId).collect(Collectors.toSet());
+
+    return groupMemberRepository.findByIdGroupIdAndDelYn(groupId, "N").stream()
+        .map(gm -> memberRepository.findById(gm.getUserId()).map(member -> {
+          String imageUrl = resolveProfileImageUrl(member);
+          return GroupMemberResponse.of(member, imageUrl, todayWriterIds.contains(member.getId()));
+        }).orElse(null))
+        .filter(r -> r != null)
+        .collect(Collectors.toList());
+  }
+
+  private String resolveProfileImageUrl(Member member) {
+    if (member.getFileId() == null) return null;
+    return fileInfoRepository.findById(member.getFileId())
+        .map(f -> f.getFileNm())
+        .orElse(null);
   }
 
   private GroupResponse buildGroupResponse(Group group) {
