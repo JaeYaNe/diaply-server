@@ -1,5 +1,6 @@
 package com.reday.group.service;
 
+import com.reday.group.dto.GroupMemberResponse;
 import com.reday.group.dto.GroupRequest;
 import com.reday.group.dto.GroupResponse;
 
@@ -12,4 +13,5 @@ public interface GroupService {
   String regenerateJoinCode(String userId, String groupId);
   List<GroupResponse> getMyGroups(String userId);
   GroupResponse getGroup(String userId, String groupId);
+  List<GroupMemberResponse> getGroupMembers(String userId, String groupId);
 }

@@ -1,6 +1,7 @@
 package com.reday.group.controller;
 
 import com.reday.common.dto.ApiResponse;
+import com.reday.group.dto.GroupMemberResponse;
 import com.reday.group.dto.GroupRequest;
 import com.reday.group.dto.GroupResponse;
 import com.reday.group.service.GroupService;
@@ -64,5 +65,14 @@ public class GroupController {
       @PathVariable String groupId) {
     return ResponseEntity.ok(
         ApiResponse.ok(groupService.getGroup(userDetails.getUsername(), groupId)));
+  }
+
+  @Operation(summary = "그룹 멤버 목록 (오늘 작성 여부 포함)")
+  @GetMapping("/{groupId}/members")
+  public ResponseEntity<ApiResponse<List<GroupMemberResponse>>> getGroupMembers(
+      @AuthenticationPrincipal UserDetails userDetails,
+      @PathVariable String groupId) {
+    return ResponseEntity.ok(
+        ApiResponse.ok(groupService.getGroupMembers(userDetails.getUsername(), groupId)));
   }
 }
