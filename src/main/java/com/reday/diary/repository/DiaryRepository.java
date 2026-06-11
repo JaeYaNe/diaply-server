@@ -24,4 +24,7 @@ public interface DiaryRepository extends JpaRepository<Diary, String> {
   List<Diary> findByGroupIdAndDelYnOrderByRegisterDateDesc(String groupId, String delYn, Pageable pageable);
 
   List<Diary> findByGroupIdAndRegisterDateAndDelYn(String groupId, LocalDate registerDate, String delYn);
+
+  List<Diary> findByGroupIdAndRegisterDateBetweenAndDelYnOrderByRegisterDateAsc(
+      String groupId, LocalDate from, LocalDate to, String delYn);
 }

@@ -57,7 +57,7 @@ public class DiaryController {
         ApiResponse.ok(diaryService.getGroupFeed(userDetails.getUsername(), groupId)));
   }
 
-  @Operation(summary = "캘린더 조회")
+  @Operation(summary = "개인 캘린더 조회")
   @GetMapping("/calendar")
   public ResponseEntity<ApiResponse<List<DiaryResponse>>> getCalendar(
       @AuthenticationPrincipal UserDetails userDetails,
@@ -65,6 +65,17 @@ public class DiaryController {
       @RequestParam int month) {
     return ResponseEntity.ok(
         ApiResponse.ok(diaryService.getCalendar(userDetails.getUsername(), year, month)));
+  }
+
+  @Operation(summary = "그룹 캘린더 조회")
+  @GetMapping("/calendar/group/{groupId}")
+  public ResponseEntity<ApiResponse<List<DiaryResponse>>> getGroupCalendar(
+      @AuthenticationPrincipal UserDetails userDetails,
+      @PathVariable String groupId,
+      @RequestParam int year,
+      @RequestParam int month) {
+    return ResponseEntity.ok(
+        ApiResponse.ok(diaryService.getGroupCalendar(userDetails.getUsername(), groupId, year, month)));
   }
 
   @Operation(summary = "일기 수정")
