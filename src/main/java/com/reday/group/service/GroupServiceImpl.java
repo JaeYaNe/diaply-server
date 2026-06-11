@@ -61,6 +61,7 @@ public class GroupServiceImpl implements GroupService {
     Group group = Group.builder()
         .id(IdGenerator.generate())
         .groupNm(request.getGroupNm())
+        .groupIcon(request.getGroupIcon() != null ? request.getGroupIcon() : "🏠")
         .joinCode(generateUniqueJoinCode())
         .createdBy(userId)
         .build();
