@@ -98,6 +98,20 @@ public class DiaryServiceImpl implements DiaryService {
   }
 
   @Override
+  public List<DiaryResponse> getGroupCalendar(String userId, String groupId, int year, int month) {
+    if (!groupMemberRepository.existsByIdGroupIdAndIdUserIdAndDelYn(groupId, userId, "N")) {
+      throw new CustomException(ErrorCode.GROUP_ACCESS_DENIED);
+    }
+    LocalDate from = LocalDate.of(year, month, 1);
+    LocalDate to = from.withDayOfMonth(from.lengthOfMonth());
+    return diaryRepository
+        .findByGroupIdAndRegisterDateBetweenAndDelYnOrderByRegisterDateAsc(groupId, from, to, "N")
+        .stream()
+        .map(this::toResponse)
+        .collect(Collectors.toList());
+  }
+
+  @Override
   @Transactional
   public DiaryResponse updateDiary(String userId, String diaryId, DiaryRequest request) {
     Diary diary = findDiaryWithAccess(userId, diaryId);
