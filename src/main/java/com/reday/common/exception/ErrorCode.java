@@ -38,6 +38,7 @@ public enum ErrorCode {
   // 일기
   DIARY_NOT_FOUND(HttpStatus.NOT_FOUND, "DIARY_001", "존재하지 않는 일기입니다."),
   DIARY_ACCESS_DENIED(HttpStatus.FORBIDDEN, "DIARY_002", "일기 접근 권한이 없습니다."),
+  GROUP_DIARY_ALREADY_EXISTS(HttpStatus.CONFLICT, "DIARY_003", "해당 그룹에 오늘 이미 일기를 작성했습니다."),
 
   // 댓글
   COMMENT_NOT_FOUND(HttpStatus.NOT_FOUND, "COMMENT_001", "존재하지 않는 댓글입니다."),
