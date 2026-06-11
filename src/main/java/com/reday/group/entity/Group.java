@@ -22,5 +22,17 @@ public class Group extends BaseEntity {
   @Column(name = "join_code", nullable = false, unique = true, length = 6)
   private String joinCode;
 
+  @Column(name = "file_id", length = 20)
+  private String fileId;
+
+  @Column(name = "group_icon", length = 10)
+  private String groupIcon;
+
+  @Column(name = "created_by", length = 20)
+  private String createdBy;
+
   public void regenerateJoinCode(String newCode) { this.joinCode = newCode; }
+  public void updateName(String name) { this.groupNm = name; }
+  public void updateIcon(String icon) { this.groupIcon = icon; this.fileId = null; }
+  public void updateImageFile(String fileId) { this.fileId = fileId; this.groupIcon = null; }
 }

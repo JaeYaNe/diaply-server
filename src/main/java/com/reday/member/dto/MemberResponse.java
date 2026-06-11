@@ -13,15 +13,21 @@ public class MemberResponse {
   private String nickNm;
   private String fileId;
   private String profileIcon;
+  private String profileImageUrl;
   private String serviceType;
 
   public static MemberResponse from(Member member) {
+    return of(member, null);
+  }
+
+  public static MemberResponse of(Member member, String profileImageUrl) {
     return MemberResponse.builder()
         .userId(member.getId())
         .loginId(member.getLoginId())
         .nickNm(member.getNickNm())
         .fileId(member.getFileId())
         .profileIcon(member.getProfileIcon())
+        .profileImageUrl(profileImageUrl)
         .serviceType(member.getServiceType())
         .build();
   }

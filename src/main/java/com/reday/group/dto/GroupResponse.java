@@ -20,9 +20,13 @@ public class GroupResponse {
   private String latestDiaryTitle;
   private String latestDiaryContent;
   private List<String> nonWriterNames;
+  private String groupIcon;
+  private String groupImageUrl;
+  private String myRole;
 
   public static GroupResponse from(Group group, long memberCount, long todayDiaryCount,
-      String latestDiaryTitle, String latestDiaryContent, List<String> nonWriterNames) {
+      String latestDiaryTitle, String latestDiaryContent, List<String> nonWriterNames,
+      String groupImageUrl, String myRole) {
     return GroupResponse.builder()
         .groupId(group.getId())
         .groupNm(group.getGroupNm())
@@ -33,10 +37,13 @@ public class GroupResponse {
         .latestDiaryTitle(latestDiaryTitle)
         .latestDiaryContent(latestDiaryContent)
         .nonWriterNames(nonWriterNames)
+        .groupIcon(group.getGroupIcon())
+        .groupImageUrl(groupImageUrl)
+        .myRole(myRole)
         .build();
   }
 
   public static GroupResponse from(Group group) {
-    return from(group, 0, 0, null, null, List.of());
+    return from(group, 0, 0, null, null, List.of(), null, null);
   }
 }

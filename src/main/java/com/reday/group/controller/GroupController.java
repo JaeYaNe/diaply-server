@@ -13,6 +13,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
 
@@ -74,5 +75,74 @@ public class GroupController {
       @PathVariable String groupId) {
     return ResponseEntity.ok(
         ApiResponse.ok(groupService.getGroupMembers(userDetails.getUsername(), groupId)));
+  }
+
+  @Operation(summary = "그룹 아이콘(이모지) 변경 — ADMIN+")
+  @PatchMapping("/{groupId}/icon")
+  public ResponseEntity<ApiResponse<GroupResponse>> updateGroupIcon(
+      @AuthenticationPrincipal UserDetails userDetails,
+      @PathVariable String groupId,
+      @RequestParam String icon) {
+    return ResponseEntity.ok(
+        ApiResponse.ok(groupService.updateGroupIcon(userDetails.getUsername(), groupId, icon)));
+  }
+
+  @Operation(summary = "그룹 이미지 변경 — ADMIN+")
+  @PatchMapping("/{groupId}/image")
+  public ResponseEntity<ApiResponse<GroupResponse>> updateGroupImage(
+      @AuthenticationPrincipal UserDetails userDetails,
+      @PathVariable String groupId,
+      @RequestParam MultipartFile image) {
+    return ResponseEntity.ok(
+        ApiResponse.ok(groupService.updateGroupImage(userDetails.getUsername(), groupId, image)));
+  }
+
+  @Operation(summary = "그룹 이름 변경 — ADMIN+")
+  @PatchMapping("/{groupId}/name")
+  public ResponseEntity<ApiResponse<GroupResponse>> updateGroupName(
+      @AuthenticationPrincipal UserDetails userDetails,
+      @PathVariable String groupId,
+      @RequestParam String name) {
+    return ResponseEntity.ok(
+        ApiResponse.ok(groupService.updateGroupName(userDetails.getUsername(), groupId, name)));
+  }
+
+  @Operation(summary = "멤버 추방 — ADMIN+")
+  @DeleteMapping("/{groupId}/members/{targetUserId}")
+  public ResponseEntity<ApiResponse<Void>> kickMember(
+      @AuthenticationPrincipal UserDetails userDetails,
+      @PathVariable String groupId,
+      @PathVariable String targetUserId) {
+    groupService.kickMember(userDetails.getUsername(), groupId, targetUserId);
+    return ResponseEntity.ok(ApiResponse.ok(null));
+  }
+
+  @Operation(summary = "멤버 역할 변경 — OWNER")
+  @PatchMapping("/{groupId}/members/{targetUserId}/role")
+  public ResponseEntity<ApiResponse<Void>> updateMemberRole(
+      @AuthenticationPrincipal UserDetails userDetails,
+      @PathVariable String groupId,
+      @PathVariable String targetUserId,
+      @RequestParam String role) {
+    groupService.updateMemberRole(userDetails.getUsername(), groupId, targetUserId, role);
+    return ResponseEntity.ok(ApiResponse.ok(null));
+  }
+
+  @Operation(summary = "그룹 탈퇴 — ADMIN/MEMBER")
+  @DeleteMapping("/{groupId}/leave")
+  public ResponseEntity<ApiResponse<Void>> leaveGroup(
+      @AuthenticationPrincipal UserDetails userDetails,
+      @PathVariable String groupId) {
+    groupService.leaveGroup(userDetails.getUsername(), groupId);
+    return ResponseEntity.ok(ApiResponse.ok(null));
+  }
+
+  @Operation(summary = "그룹 삭제 — OWNER")
+  @DeleteMapping("/{groupId}")
+  public ResponseEntity<ApiResponse<Void>> deleteGroup(
+      @AuthenticationPrincipal UserDetails userDetails,
+      @PathVariable String groupId) {
+    groupService.deleteGroup(userDetails.getUsername(), groupId);
+    return ResponseEntity.ok(ApiResponse.ok(null));
   }
 }

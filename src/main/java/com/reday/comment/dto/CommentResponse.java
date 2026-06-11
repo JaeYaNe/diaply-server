@@ -14,6 +14,8 @@ public class CommentResponse {
   private String diaryId;
   private String userId;
   private String nickNm;
+  private String profileIcon;
+  private String profileImageUrl;
   private String content;
   private LocalDate registerDate;
 
@@ -27,12 +29,14 @@ public class CommentResponse {
         .build();
   }
 
-  public static CommentResponse from(Comment comment, String nickNm) {
+  public static CommentResponse of(Comment comment, String nickNm, String profileIcon, String profileImageUrl) {
     return CommentResponse.builder()
         .chatId(comment.getId())
         .diaryId(comment.getDiaryId())
         .userId(comment.getUserId())
         .nickNm(nickNm)
+        .profileIcon(profileIcon)
+        .profileImageUrl(profileImageUrl)
         .content(comment.getContent())
         .registerDate(comment.getRegisterDate())
         .build();
