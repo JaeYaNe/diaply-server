@@ -9,4 +9,7 @@ public class GroupRequest {
 
   @NotBlank @Size(max = 50)
   private String groupNm;
+
+  @Size(max = 10)
+  private String groupIcon;
 }
