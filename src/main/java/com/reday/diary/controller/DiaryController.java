@@ -78,6 +78,15 @@ public class DiaryController {
         ApiResponse.ok(diaryService.getGroupCalendar(userDetails.getUsername(), groupId, year, month)));
   }
 
+  @Operation(summary = "오늘 그룹 일기 작성 여부")
+  @GetMapping("/today/group/{groupId}")
+  public ResponseEntity<ApiResponse<Boolean>> hasTodayGroupDiary(
+      @AuthenticationPrincipal UserDetails userDetails,
+      @PathVariable String groupId) {
+    return ResponseEntity.ok(
+        ApiResponse.ok(diaryService.hasTodayGroupDiary(userDetails.getUsername(), groupId)));
+  }
+
   @Operation(summary = "일기 수정")
   @PutMapping("/{diaryId}")
   public ResponseEntity<ApiResponse<DiaryResponse>> updateDiary(

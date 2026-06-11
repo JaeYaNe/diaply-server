@@ -21,6 +21,8 @@ public interface DiaryRepository extends JpaRepository<Diary, String> {
   @Query("SELECT COUNT(DISTINCT d.userId) FROM Diary d WHERE d.groupId = :groupId AND d.registerDate = :date AND d.delYn = 'N'")
   long countTodayWritersByGroupId(@Param("groupId") String groupId, @Param("date") LocalDate date);
 
+  boolean existsByUserIdAndGroupIdAndRegisterDateAndDelYn(String userId, String groupId, LocalDate registerDate, String delYn);
+
   List<Diary> findByGroupIdAndDelYnOrderByRegisterDateDesc(String groupId, String delYn, Pageable pageable);
 
   List<Diary> findByGroupIdAndRegisterDateAndDelYn(String groupId, LocalDate registerDate, String delYn);

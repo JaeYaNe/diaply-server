@@ -49,6 +49,12 @@ public class DiaryServiceImpl implements DiaryService {
   @Override
   @Transactional
   public DiaryResponse createDiary(String userId, DiaryRequest request) {
+    if (request.getGroupId() != null) {
+      if (diaryRepository.existsByUserIdAndGroupIdAndRegisterDateAndDelYn(
+          userId, request.getGroupId(), LocalDate.now(), "N")) {
+        throw new CustomException(ErrorCode.GROUP_DIARY_ALREADY_EXISTS);
+      }
+    }
     Diary diary = Diary.builder()
         .id(IdGenerator.generate())
         .userId(userId)
@@ -109,6 +115,12 @@ public class DiaryServiceImpl implements DiaryService {
         .stream()
         .map(this::toResponse)
         .collect(Collectors.toList());
+  }
+
+  @Override
+  public boolean hasTodayGroupDiary(String userId, String groupId) {
+    return diaryRepository.existsByUserIdAndGroupIdAndRegisterDateAndDelYn(
+        userId, groupId, LocalDate.now(), "N");
   }
 
   @Override

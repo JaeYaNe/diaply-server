@@ -13,6 +13,7 @@ public interface DiaryService {
   List<DiaryResponse> getGroupFeed(String userId, String groupId);
   List<DiaryResponse> getCalendar(String userId, int year, int month);
   List<DiaryResponse> getGroupCalendar(String userId, String groupId, int year, int month);
+  boolean hasTodayGroupDiary(String userId, String groupId);
   DiaryResponse updateDiary(String userId, String diaryId, DiaryRequest request);
   void deleteDiary(String userId, String diaryId);
   DiaryResponse generateAiResult(String userId, String diaryId, String personaId);
