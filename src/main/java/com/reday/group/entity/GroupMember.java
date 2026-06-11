@@ -18,6 +18,11 @@ public class GroupMember extends BaseEntity {
   @EmbeddedId
   private GroupMemberId id;
 
+  @Column(name = "role", length = 10, nullable = false)
+  @Builder.Default
+  private String role = "MEMBER";
+
   public String getGroupId() { return id.getGroupId(); }
   public String getUserId()  { return id.getUserId(); }
+  public void updateRole(String role) { this.role = role; }
 }

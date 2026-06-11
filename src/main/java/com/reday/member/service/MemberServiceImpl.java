@@ -2,6 +2,12 @@ package com.reday.member.service;
 
 import com.reday.common.exception.CustomException;
 import com.reday.common.exception.ErrorCode;
+import com.reday.common.util.IdGenerator;
+import com.reday.file.client.SupabaseStorageClient;
+import com.reday.file.entity.FileGroup;
+import com.reday.file.entity.FileInfo;
+import com.reday.file.repository.FileGroupRepository;
+import com.reday.file.repository.FileInfoRepository;
 import com.reday.member.dto.MemberResponse;
 import com.reday.member.entity.Member;
 import com.reday.member.repository.MemberRepository;
@@ -11,17 +17,31 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.io.IOException;
+import java.math.BigDecimal;
+import java.util.Map;
+
 @Service
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
 public class MemberServiceImpl implements MemberService {
 
+  private static final Map<String, String> ALLOWED_TYPES = Map.of(
+      "image/jpeg", "jpg",
+      "image/png",  "png",
+      "image/webp", "webp"
+  );
+
   private final MemberRepository memberRepository;
   private final PasswordEncoder passwordEncoder;
+  private final FileInfoRepository fileInfoRepository;
+  private final FileGroupRepository fileGroupRepository;
+  private final SupabaseStorageClient storageClient;
 
   @Override
   public MemberResponse getMyProfile(String userId) {
-    return MemberResponse.from(findMember(userId));
+    Member member = findMember(userId);
+    return MemberResponse.of(member, resolveProfileImageUrl(member));
   }
 
   @Override
@@ -32,7 +52,7 @@ public class MemberServiceImpl implements MemberService {
     }
     Member member = findMember(userId);
     member.updateNickname(nickNm);
-    return MemberResponse.from(member);
+    return MemberResponse.of(member, resolveProfileImageUrl(member));
   }
 
   @Override
@@ -43,15 +63,62 @@ public class MemberServiceImpl implements MemberService {
       throw new CustomException(ErrorCode.INVALID_PASSWORD);
     }
     member.updatePw(passwordEncoder.encode(newPw));
-    return MemberResponse.from(member);
+    return MemberResponse.of(member, resolveProfileImageUrl(member));
   }
 
   @Override
   @Transactional
   public MemberResponse updateProfileImage(String userId, MultipartFile image) {
-    // TODO: S3 업로드 후 TB_FILE_GRP / TB_FILE 저장 연동
+    String contentType = image.getContentType();
+    if (contentType == null || !ALLOWED_TYPES.containsKey(contentType)) {
+      throw new CustomException(ErrorCode.FILE_INVALID_TYPE);
+    }
+    if (image.getSize() > 5 * 1024 * 1024L) {
+      throw new CustomException(ErrorCode.FILE_TOO_LARGE);
+    }
+
     Member member = findMember(userId);
-    return MemberResponse.from(member);
+
+    String fileId = IdGenerator.generate();
+    String fileGrpId = IdGenerator.generate();
+    String ext = ALLOWED_TYPES.get(contentType);
+    String objectPath = "profile-images/" + userId + "/" + fileId + "." + ext;
+
+    byte[] data;
+    try {
+      data = image.getBytes();
+    } catch (IOException e) {
+      throw new CustomException(ErrorCode.FILE_UPLOAD_FAILED);
+    }
+
+    String imageUrl = storageClient.upload(objectPath, data, contentType);
+
+    fileGroupRepository.save(FileGroup.builder().id(fileGrpId).build());
+    fileInfoRepository.save(FileInfo.builder()
+        .id(fileId)
+        .fileGrpId(fileGrpId)
+        .fileNm(imageUrl)
+        .type(contentType)
+        .size(BigDecimal.valueOf(image.getSize()))
+        .build());
+
+    member.updateProfile(fileId, member.getProfileIcon());
+    return MemberResponse.of(member, imageUrl);
+  }
+
+  @Override
+  @Transactional
+  public MemberResponse updateProfileIcon(String userId, String profileIcon) {
+    Member member = findMember(userId);
+    member.updateProfile(member.getFileId(), profileIcon);
+    return MemberResponse.of(member, resolveProfileImageUrl(member));
+  }
+
+  private String resolveProfileImageUrl(Member member) {
+    if (member.getFileId() == null) return null;
+    return fileInfoRepository.findById(member.getFileId())
+        .map(FileInfo::getFileNm)
+        .orElse(null);
   }
 
   private Member findMember(String userId) {

@@ -9,4 +9,5 @@ public interface MemberService {
   MemberResponse updateNickname(String userId, String nickNm);
   MemberResponse updatePassword(String userId, String currentPw, String newPw);
   MemberResponse updateProfileImage(String userId, MultipartFile image);
+  MemberResponse updateProfileIcon(String userId, String profileIcon);
 }

@@ -30,6 +30,10 @@ public enum ErrorCode {
   INVALID_INVITE_CODE(HttpStatus.BAD_REQUEST, "GROUP_002", "유효하지 않은 초대 코드입니다."),
   ALREADY_GROUP_MEMBER(HttpStatus.CONFLICT, "GROUP_003", "이미 그룹에 참가된 회원입니다."),
   GROUP_ACCESS_DENIED(HttpStatus.FORBIDDEN, "GROUP_004", "그룹 접근 권한이 없습니다."),
+  GROUP_PERMISSION_DENIED(HttpStatus.FORBIDDEN, "GROUP_005", "해당 작업을 수행할 권한이 없습니다."),
+  OWNER_CANNOT_LEAVE(HttpStatus.BAD_REQUEST, "GROUP_006", "그룹장은 탈퇴할 수 없습니다. ADMIN을 임명한 후 탈퇴해주세요."),
+  CANNOT_KICK_OWNER(HttpStatus.BAD_REQUEST, "GROUP_007", "그룹장은 추방할 수 없습니다."),
+  MEMBER_NOT_IN_GROUP(HttpStatus.NOT_FOUND, "GROUP_008", "그룹에 속하지 않은 멤버입니다."),
 
   // 일기
   DIARY_NOT_FOUND(HttpStatus.NOT_FOUND, "DIARY_001", "존재하지 않는 일기입니다."),

@@ -54,4 +54,13 @@ public class MemberController {
     return ResponseEntity.ok(
         ApiResponse.ok(memberService.updateProfileImage(userDetails.getUsername(), image)));
   }
+
+  @Operation(summary = "프로필 아이콘(이모지) 변경")
+  @PatchMapping("/me/profile-icon")
+  public ResponseEntity<ApiResponse<MemberResponse>> updateProfileIcon(
+      @AuthenticationPrincipal UserDetails userDetails,
+      @RequestParam String profileIcon) {
+    return ResponseEntity.ok(
+        ApiResponse.ok(memberService.updateProfileIcon(userDetails.getUsername(), profileIcon)));
+  }
 }

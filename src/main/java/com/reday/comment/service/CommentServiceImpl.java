@@ -9,7 +9,10 @@ import com.reday.common.exception.ErrorCode;
 import com.reday.common.util.IdGenerator;
 import com.reday.diary.entity.Diary;
 import com.reday.diary.repository.DiaryRepository;
+import com.reday.file.entity.FileInfo;
+import com.reday.file.repository.FileInfoRepository;
 import com.reday.group.repository.GroupMemberRepository;
+import com.reday.member.entity.Member;
 import com.reday.member.repository.MemberRepository;
 import com.reday.notification.service.NotificationService;
 import lombok.RequiredArgsConstructor;
@@ -31,6 +34,7 @@ public class CommentServiceImpl implements CommentService {
   private final DiaryRepository diaryRepository;
   private final GroupMemberRepository groupMemberRepository;
   private final MemberRepository memberRepository;
+  private final FileInfoRepository fileInfoRepository;
   private final NotificationService notificationService;
 
   @Override
@@ -54,7 +58,10 @@ public class CommentServiceImpl implements CommentService {
         .content(request.getContent())
         .build();
     Comment saved = commentRepository.saveAndFlush(comment);
-    String nickNm = memberRepository.findById(userId).map(m -> m.getNickNm()).orElse(userId);
+    Member commenter = memberRepository.findById(userId).orElse(null);
+    String nickNm = commenter != null ? commenter.getNickNm() : userId;
+    String profileIcon = commenter != null ? commenter.getProfileIcon() : null;
+    String profileImageUrl = commenter != null ? resolveProfileImageUrl(commenter) : null;
 
     // 본인 일기에 본인이 댓글 달면 알림 제외 — 알림 실패 시 댓글에 영향 없도록 try-catch
     if (!diary.getUserId().equals(userId)) {
@@ -71,22 +78,28 @@ public class CommentServiceImpl implements CommentService {
       }
     }
 
-    return CommentResponse.from(saved, nickNm);
+    return CommentResponse.of(saved, nickNm, profileIcon, profileImageUrl);
   }
 
   @Override
   public List<CommentResponse> getComments(String userId, String diaryId) {
     List<Comment> comments = commentRepository.findByDiaryIdAndDelYnOrderByRegisterDateAsc(diaryId, "N");
-    Map<String, String> nickNmMap = comments.stream()
+    Map<String, Member> memberMap = comments.stream()
         .map(Comment::getUserId)
         .distinct()
         .collect(Collectors.toMap(
             uid -> uid,
-            uid -> memberRepository.findById(uid)
-                .map(m -> m.getNickNm()).orElse(uid)
+            uid -> memberRepository.findById(uid).orElse(null),
+            (a, b) -> a
         ));
     return comments.stream()
-        .map(c -> CommentResponse.from(c, nickNmMap.get(c.getUserId())))
+        .map(c -> {
+          Member m = memberMap.get(c.getUserId());
+          String nickNm = m != null ? m.getNickNm() : c.getUserId();
+          String profileIcon = m != null ? m.getProfileIcon() : null;
+          String profileImageUrl = m != null ? resolveProfileImageUrl(m) : null;
+          return CommentResponse.of(c, nickNm, profileIcon, profileImageUrl);
+        })
         .collect(Collectors.toList());
   }
 
@@ -95,7 +108,10 @@ public class CommentServiceImpl implements CommentService {
   public CommentResponse updateComment(String userId, String commentId, CommentRequest request) {
     Comment comment = findCommentWithAccess(userId, commentId);
     comment.updateContent(request.getContent());
-    return CommentResponse.from(comment);
+    Member m = memberRepository.findById(userId).orElse(null);
+    String profileIcon = m != null ? m.getProfileIcon() : null;
+    String profileImageUrl = m != null ? resolveProfileImageUrl(m) : null;
+    return CommentResponse.of(comment, m != null ? m.getNickNm() : userId, profileIcon, profileImageUrl);
   }
 
   @Override
@@ -111,6 +127,13 @@ public class CommentServiceImpl implements CommentService {
       throw new CustomException(ErrorCode.COMMENT_ACCESS_DENIED);
     }
     return comment;
+  }
+
+  private String resolveProfileImageUrl(Member member) {
+    if (member.getFileId() == null) return null;
+    return fileInfoRepository.findById(member.getFileId())
+        .map(FileInfo::getFileNm)
+        .orElse(null);
   }
 
   private String truncate(String text, int maxLen) {

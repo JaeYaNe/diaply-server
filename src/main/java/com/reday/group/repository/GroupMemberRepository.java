@@ -5,6 +5,7 @@ import com.reday.group.entity.GroupMemberId;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 import java.util.List;
+import java.util.Optional;
 
 public interface GroupMemberRepository extends JpaRepository<GroupMember, GroupMemberId> {
 
@@ -12,4 +13,5 @@ public interface GroupMemberRepository extends JpaRepository<GroupMember, GroupM
   List<GroupMember> findByIdGroupIdAndDelYn(String groupId, String delYn);
   boolean existsByIdGroupIdAndIdUserIdAndDelYn(String groupId, String userId, String delYn);
   long countByIdGroupIdAndDelYn(String groupId, String delYn);
+  Optional<GroupMember> findByIdGroupIdAndIdUserIdAndDelYn(String groupId, String userId, String delYn);
 }
