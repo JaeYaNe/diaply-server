@@ -39,6 +39,9 @@ public class Diary extends BaseEntity {
   @Column(name = "ai_result", columnDefinition = "TEXT")
   private String aiResult;
 
+  @Column(name = "ai_persona_id", length = 50)
+  private String aiPersonaId;
+
   @Column(name = "emoji", length = 10)
   private String emoji;
 
@@ -56,11 +59,14 @@ public class Diary extends BaseEntity {
     this.content = content;
     this.emoji = emoji;
     if (fileGrpId != null) this.fileGrpId = fileGrpId;
+    this.aiResult = null;
+    this.aiPersonaId = null;
     this.updateDate = LocalDate.now();
   }
 
-  public void saveAiResult(String aiResult) {
+  public void saveAiResult(String aiResult, String personaId) {
     this.aiResult = aiResult;
+    this.aiPersonaId = personaId;
     this.aiResultDate = LocalDate.now();
   }
 }
