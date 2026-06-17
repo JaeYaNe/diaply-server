@@ -38,7 +38,7 @@ public class AuthServiceImpl implements AuthService {
   @Override
   @Transactional
   public TokenResponse signup(SignupRequest request) {
-    if (memberRepository.existsByLoginId(request.getLoginId())) {
+    if (memberRepository.existsByLoginIdAndDelYn(request.getLoginId(), "N")) {
       throw new CustomException(ErrorCode.EMAIL_DUPLICATE);
     }
     if (memberRepository.existsByNickNm(request.getNickname())) {
@@ -138,5 +138,10 @@ public class AuthServiceImpl implements AuthService {
     } catch (NoSuchAlgorithmException e) {
       throw new RuntimeException("SHA-256 unavailable", e);
     }
+  }
+
+  @Override
+  public boolean existsByLoginId(String loginId) {
+    return memberRepository.existsByLoginIdAndDelYn(loginId, "N");
   }
 }

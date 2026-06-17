@@ -23,10 +23,9 @@
     SELECT d.*
     FROM tb_diary d
     INNER JOIN tb_group_member gm ON d.user_id = gm.user_id
-    WHERE gm.group_id = #{groupId}
-      AND d.group_id  = #{groupId}
-      AND gm.del_yn   = 'N'
-      AND d.del_yn    = 'N'
+                                 AND gm.group_id = #{groupId}
+    WHERE d.group_id = #{groupId}
+      AND d.del_yn   = 'N'
     ORDER BY d.register_date DESC
   </select>
 

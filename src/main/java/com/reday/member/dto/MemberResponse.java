@@ -15,6 +15,8 @@ public class MemberResponse {
   private String profileIcon;
   private String profileImageUrl;
   private String serviceType;
+  private String email;
+  private String socialProfileUrl;
 
   public static MemberResponse from(Member member) {
     return of(member, null);
@@ -29,6 +31,8 @@ public class MemberResponse {
         .profileIcon(member.getProfileIcon())
         .profileImageUrl(profileImageUrl)
         .serviceType(member.getServiceType())
+        .email(member.getEmail())
+        .socialProfileUrl(member.getSocialProfileUrl())
         .build();
   }
 }

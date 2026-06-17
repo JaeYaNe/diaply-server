@@ -63,4 +63,12 @@ public class MemberController {
     return ResponseEntity.ok(
         ApiResponse.ok(memberService.updateProfileIcon(userDetails.getUsername(), profileIcon)));
   }
+
+  @Operation(summary = "회원 탈퇴")
+  @DeleteMapping("/me")
+  public ResponseEntity<ApiResponse<Void>> withdraw(
+      @AuthenticationPrincipal UserDetails userDetails) {
+    memberService.withdraw(userDetails.getUsername());
+    return ResponseEntity.ok(ApiResponse.ok(null));
+  }
 }

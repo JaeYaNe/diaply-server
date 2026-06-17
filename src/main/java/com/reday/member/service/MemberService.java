@@ -10,4 +10,5 @@ public interface MemberService {
   MemberResponse updatePassword(String userId, String currentPw, String newPw);
   MemberResponse updateProfileImage(String userId, MultipartFile image);
   MemberResponse updateProfileIcon(String userId, String profileIcon);
+  void withdraw(String userId);
 }

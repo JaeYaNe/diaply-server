@@ -4,6 +4,8 @@ import com.reday.auth.dto.LoginRequest;
 import com.reday.auth.dto.SignupRequest;
 import com.reday.auth.dto.TokenResponse;
 import com.reday.auth.service.AuthService;
+import com.reday.auth.service.GoogleAuthService;
+import com.reday.auth.service.KakaoAuthService;
 import com.reday.common.dto.ApiResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -21,6 +23,8 @@ import org.springframework.web.bind.annotation.*;
 public class AuthController {
 
   private final AuthService authService;
+  private final KakaoAuthService kakaoAuthService;
+  private final GoogleAuthService googleAuthService;
 
   @Operation(summary = "회원가입")
   @PostMapping("/signup")
@@ -39,6 +43,29 @@ public class AuthController {
   public ResponseEntity<ApiResponse<TokenResponse>> refresh(
       @RequestHeader("Refresh-Token") String refreshToken) {
     return ResponseEntity.ok(ApiResponse.ok(authService.refresh(refreshToken)));
+  }
+
+  @Operation(summary = "아이디 중복 확인")
+  @GetMapping("/check-id")
+  public ResponseEntity<ApiResponse<Boolean>> checkId(@RequestParam String loginId) {
+    boolean available = !authService.existsByLoginId(loginId);
+    return ResponseEntity.ok(ApiResponse.ok(available ? "사용 가능한 아이디입니다" : "이미 사용 중인 아이디입니다", available));
+  }
+
+  @Operation(summary = "카카오 로그인")
+  @GetMapping("/kakao")
+  public ResponseEntity<ApiResponse<TokenResponse>> kakaoLogin(
+      @RequestParam String code,
+      @RequestParam String redirectUri) {
+    return ResponseEntity.ok(ApiResponse.ok(kakaoAuthService.kakaoLogin(code, redirectUri)));
+  }
+
+  @Operation(summary = "구글 로그인")
+  @GetMapping("/google")
+  public ResponseEntity<ApiResponse<TokenResponse>> googleLogin(
+      @RequestParam String code,
+      @RequestParam String redirectUri) {
+    return ResponseEntity.ok(ApiResponse.ok(googleAuthService.googleLogin(code, redirectUri)));
   }
 
   @Operation(summary = "로그아웃", description = "Refresh Token 무효화")

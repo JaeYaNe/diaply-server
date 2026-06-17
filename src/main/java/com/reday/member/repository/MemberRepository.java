@@ -8,6 +8,6 @@ import java.util.Optional;
 public interface MemberRepository extends JpaRepository<Member, String> {
 
   Optional<Member> findByLoginIdAndDelYn(String loginId, String delYn);
-  boolean existsByLoginId(String loginId);
+  boolean existsByLoginIdAndDelYn(String loginId, String delYn);
   boolean existsByNickNm(String nickNm);
 }

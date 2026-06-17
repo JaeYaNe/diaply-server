@@ -11,6 +11,7 @@ import com.reday.file.repository.FileInfoRepository;
 import com.reday.member.dto.MemberResponse;
 import com.reday.member.entity.Member;
 import com.reday.member.repository.MemberRepository;
+import com.reday.group.repository.GroupMemberRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -37,6 +38,7 @@ public class MemberServiceImpl implements MemberService {
   private final FileInfoRepository fileInfoRepository;
   private final FileGroupRepository fileGroupRepository;
   private final SupabaseStorageClient storageClient;
+  private final GroupMemberRepository groupMemberRepository;
 
   @Override
   public MemberResponse getMyProfile(String userId) {
@@ -114,11 +116,22 @@ public class MemberServiceImpl implements MemberService {
     return MemberResponse.of(member, resolveProfileImageUrl(member));
   }
 
+  @Override
+  @Transactional
+  public void withdraw(String userId) {
+    Member member = findMember(userId);
+    groupMemberRepository.findByIdUserIdAndDelYn(userId, "N")
+        .forEach(gm -> gm.delete());
+    member.anonymize();
+  }
+
   private String resolveProfileImageUrl(Member member) {
-    if (member.getFileId() == null) return null;
-    return fileInfoRepository.findById(member.getFileId())
-        .map(FileInfo::getFileNm)
-        .orElse(null);
+    if (member.getFileId() != null) {
+      return fileInfoRepository.findById(member.getFileId())
+          .map(FileInfo::getFileNm)
+          .orElse(null);
+    }
+    return member.getSocialProfileUrl();
   }
 
   private Member findMember(String userId) {
