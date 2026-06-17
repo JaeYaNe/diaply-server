@@ -39,8 +39,20 @@ public class Member extends BaseEntity {
   @Builder.Default
   private String authon = "U";
 
+  @Column(name = "email", length = 100)
+  private String email;
+
+  @Column(name = "social_profile_url", length = 500)
+  private String socialProfileUrl;
+
   @Column(name = "update_date")
   private java.time.LocalDate updateDate;
+
+  public void updateSocialProfile(String email, String socialProfileUrl) {
+    this.email = email;
+    this.socialProfileUrl = socialProfileUrl;
+    this.updateDate = java.time.LocalDate.now();
+  }
 
   public void updateNickname(String nickNm) {
     this.nickNm = nickNm;
@@ -54,5 +66,24 @@ public class Member extends BaseEntity {
     this.fileId = fileId;
     this.profileIcon = profileIcon;
     this.updateDate = java.time.LocalDate.now();
+  }
+
+  public void anonymize() {
+    try {
+      java.security.MessageDigest md = java.security.MessageDigest.getInstance("SHA-256");
+      byte[] bytes = md.digest((this.loginId + this.id).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+      StringBuilder sb = new StringBuilder("deleted_");
+      for (byte b : bytes) sb.append(String.format("%02x", b));
+      this.loginId = sb.toString().substring(0, 36);
+      this.nickNm = "탈퇴한 사용자";
+      this.email = null;
+      this.socialProfileUrl = null;
+      this.fileId = null;
+      this.profileIcon = null;
+      this.updateDate = java.time.LocalDate.now();
+      delete();
+    } catch (java.security.NoSuchAlgorithmException e) {
+      throw new RuntimeException("SHA-256 unavailable", e);
+    }
   }
 }
