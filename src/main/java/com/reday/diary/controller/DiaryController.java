@@ -1,6 +1,7 @@
 package com.reday.diary.controller;
 
 import com.reday.common.dto.ApiResponse;
+import com.reday.common.dto.PageResponse;
 import com.reday.diary.dto.DiaryRequest;
 import com.reday.diary.dto.DiaryResponse;
 import com.reday.diary.service.DiaryService;
@@ -48,13 +49,15 @@ public class DiaryController {
         ApiResponse.ok(diaryService.getDiary(userDetails.getUsername(), diaryId)));
   }
 
-  @Operation(summary = "그룹 피드")
+  @Operation(summary = "그룹 피드 (페이지네이션)")
   @GetMapping("/group/{groupId}")
-  public ResponseEntity<ApiResponse<List<DiaryResponse>>> getGroupFeed(
+  public ResponseEntity<ApiResponse<PageResponse<DiaryResponse>>> getGroupFeed(
       @AuthenticationPrincipal UserDetails userDetails,
-      @PathVariable String groupId) {
+      @PathVariable String groupId,
+      @RequestParam(defaultValue = "0") int page,
+      @RequestParam(defaultValue = "10") int size) {
     return ResponseEntity.ok(
-        ApiResponse.ok(diaryService.getGroupFeed(userDetails.getUsername(), groupId)));
+        ApiResponse.ok(diaryService.getGroupFeed(userDetails.getUsername(), groupId, page, size)));
   }
 
   @Operation(summary = "개인 캘린더 조회")
