@@ -10,8 +10,9 @@
     <result property="groupId"    column="group_id"/>
     <result property="title"      column="title"/>
     <result property="content"    column="content"/>
-    <result property="aiResult"   column="ai_result"/>
-    <result property="emoji"      column="emoji"/>
+    <result property="aiResult"    column="ai_result"/>
+    <result property="aiPersonaId" column="ai_persona_id"/>
+    <result property="emoji"       column="emoji"/>
     <result property="fileGrpId"  column="file_grp_id"/>
     <result property="registerDate" column="register_date"/>
     <result property="updateDate"   column="update_date"/>

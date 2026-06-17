@@ -200,7 +200,7 @@ public class DiaryServiceImpl implements DiaryService {
     }
     Diary diary = findDiaryWithAccess(userId, diaryId);
     String result = aiService.generateReview(diary.getContent(), personaId);
-    diary.saveAiResult(result);
+    diary.saveAiResult(result, personaId);
     return toResponse(diary);
   }
 
