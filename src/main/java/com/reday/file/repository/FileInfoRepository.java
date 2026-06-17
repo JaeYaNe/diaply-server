@@ -11,4 +11,6 @@ public interface FileInfoRepository extends JpaRepository<FileInfo, String> {
   Optional<FileInfo> findFirstByFileGrpId(String fileGrpId);
 
   List<FileInfo> findAllByFileGrpIdOrderByRegisterDate(String fileGrpId);
+
+  List<FileInfo> findAllByFileGrpIdIn(List<String> fileGrpIds);
 }

@@ -15,6 +15,9 @@ import com.reday.diary.repository.DiaryRepository;
 import com.reday.diary.repository.DiaryTagRepository;
 import com.reday.diary.repository.TagRepository;
 import com.reday.comment.repository.CommentRepository;
+import com.reday.comment.repository.CommentRepository.DiaryCommentCount;
+import com.reday.diary.repository.DiaryTagRepository.DiaryTagRecord;
+import com.reday.file.entity.FileInfo;
 import com.reday.file.repository.FileInfoRepository;
 import com.reday.group.repository.GroupMemberRepository;
 import com.reday.member.entity.Member;
@@ -27,6 +30,9 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 
@@ -87,9 +93,54 @@ public class DiaryServiceImpl implements DiaryService {
     if (!groupMemberRepository.existsByIdGroupIdAndIdUserIdAndDelYn(groupId, userId, "N")) {
       throw new CustomException(ErrorCode.GROUP_ACCESS_DENIED);
     }
-    return diaryMapper.findGroupFeed(groupId).stream()
-        .map(this::toResponse)
-        .collect(Collectors.toList());
+    List<Diary> diaries = diaryMapper.findGroupFeed(groupId);
+    if (diaries.isEmpty()) return Collections.emptyList();
+
+    List<String> diaryIds = diaries.stream().map(Diary::getId).collect(Collectors.toList());
+
+    // 멤버 배치 로딩
+    Set<String> userIds = diaries.stream().map(Diary::getUserId).collect(Collectors.toSet());
+    Map<String, Member> memberMap = memberRepository.findAllById(userIds).stream()
+        .collect(Collectors.toMap(Member::getId, m -> m));
+
+    // 프로필 이미지 배치 로딩
+    Set<String> fileIds = memberMap.values().stream()
+        .map(Member::getFileId).filter(Objects::nonNull).collect(Collectors.toSet());
+    Map<String, String> profileImageMap = fileInfoRepository.findAllById(fileIds).stream()
+        .collect(Collectors.toMap(FileInfo::getId, FileInfo::getFileNm));
+
+    // 댓글 수 배치 로딩
+    Map<String, Long> commentCountMap = commentRepository.countGroupedByDiaryIds(diaryIds).stream()
+        .collect(Collectors.toMap(DiaryCommentCount::getDiaryId, DiaryCommentCount::getCnt));
+
+    // 태그 배치 로딩
+    Map<String, List<String>> tagMap = diaryTagRepository.findTagsByDiaryIds(diaryIds).stream()
+        .collect(Collectors.groupingBy(
+            DiaryTagRecord::getDiaryId,
+            Collectors.mapping(DiaryTagRecord::getTagNm, Collectors.toList())));
+
+    // 첨부 이미지 배치 로딩
+    List<String> fileGrpIds = diaries.stream().map(Diary::getFileGrpId)
+        .filter(Objects::nonNull).distinct().collect(Collectors.toList());
+    Map<String, List<String>> imageUrlMap = fileGrpIds.isEmpty() ? Collections.emptyMap() :
+        fileInfoRepository.findAllByFileGrpIdIn(fileGrpIds).stream()
+            .collect(Collectors.groupingBy(
+                FileInfo::getFileGrpId,
+                Collectors.mapping(FileInfo::getFileNm, Collectors.toList())));
+
+    return diaries.stream().map(diary -> {
+      Member member = memberMap.get(diary.getUserId());
+      String nickNm          = member != null ? member.getNickNm() : null;
+      String profileIcon     = member != null ? member.getProfileIcon() : null;
+      String profileImageUrl = (member != null && member.getFileId() != null)
+          ? profileImageMap.get(member.getFileId()) : null;
+      long commentCount = commentCountMap.getOrDefault(diary.getId(), 0L);
+      List<String> tags = tagMap.getOrDefault(diary.getId(), Collections.emptyList());
+      List<String> imageUrls = diary.getFileGrpId() != null
+          ? imageUrlMap.getOrDefault(diary.getFileGrpId(), Collections.emptyList())
+          : Collections.emptyList();
+      return DiaryResponse.from(diary, tags, imageUrls, nickNm, profileIcon, profileImageUrl, commentCount);
+    }).collect(Collectors.toList());
   }
 
   @Override

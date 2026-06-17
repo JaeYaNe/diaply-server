@@ -31,6 +31,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.stream.Collectors;
@@ -105,11 +106,15 @@ public class GroupServiceImpl implements GroupService {
 
   @Override
   public List<GroupResponse> getMyGroups(String userId) {
-    return groupMemberRepository.findByIdUserIdAndDelYn(userId, "N").stream()
-        .map(gm -> groupRepository.findById(gm.getGroupId())
-            .map(g -> buildGroupResponse(g, userId))
-            .orElse(null))
-        .filter(g -> g != null)
+    List<GroupMember> memberships = groupMemberRepository.findByIdUserIdAndDelYn(userId, "N");
+    if (memberships.isEmpty()) return List.of();
+    List<String> groupIds = memberships.stream().map(GroupMember::getGroupId).collect(Collectors.toList());
+    Map<String, Group> groupMap = groupRepository.findAllById(groupIds).stream()
+        .collect(Collectors.toMap(Group::getId, g -> g));
+    return memberships.stream()
+        .map(gm -> groupMap.get(gm.getGroupId()))
+        .filter(Objects::nonNull)
+        .map(g -> buildGroupResponse(g, userId))
         .collect(Collectors.toList());
   }
 
@@ -131,13 +136,27 @@ public class GroupServiceImpl implements GroupService {
         .findByGroupIdAndRegisterDateAndDelYn(groupId, LocalDate.now(), "N")
         .stream().map(Diary::getUserId).collect(Collectors.toSet());
 
-    return groupMemberRepository.findByIdGroupIdAndDelYn(groupId, "N").stream()
-        .map(gm -> memberRepository.findById(gm.getUserId()).map(member -> {
-          String imageUrl = resolveProfileImageUrl(member);
-          return GroupMemberResponse.of(member, imageUrl,
-              todayWriterIds.contains(member.getId()), gm.getRole());
-        }).orElse(null))
-        .filter(r -> r != null)
+    List<GroupMember> groupMembers = groupMemberRepository.findByIdGroupIdAndDelYn(groupId, "N");
+    Set<String> memberIds = groupMembers.stream().map(GroupMember::getUserId).collect(Collectors.toSet());
+
+    // 멤버 배치 로딩
+    Map<String, Member> memberMap = memberRepository.findAllById(memberIds).stream()
+        .collect(Collectors.toMap(Member::getId, m -> m));
+
+    // 프로필 이미지 배치 로딩
+    Set<String> fileIds = memberMap.values().stream()
+        .map(Member::getFileId).filter(Objects::nonNull).collect(Collectors.toSet());
+    Map<String, String> imageUrlMap = fileInfoRepository.findAllById(fileIds).stream()
+        .collect(Collectors.toMap(FileInfo::getId, FileInfo::getFileNm));
+
+    return groupMembers.stream()
+        .map(gm -> {
+          Member member = memberMap.get(gm.getUserId());
+          if (member == null) return null;
+          String imageUrl = member.getFileId() != null ? imageUrlMap.get(member.getFileId()) : null;
+          return GroupMemberResponse.of(member, imageUrl, todayWriterIds.contains(member.getId()), gm.getRole());
+        })
+        .filter(Objects::nonNull)
         .collect(Collectors.toList());
   }
 
@@ -271,11 +290,15 @@ public class GroupServiceImpl implements GroupService {
     String latestTitle   = latest.isEmpty() ? null : latest.get(0).getTitle();
     String latestContent = latest.isEmpty() ? null : latest.get(0).getContent();
 
-    List<String> nonWriterNames = members.stream()
+    List<String> nonWriterIds = members.stream()
         .filter(gm -> !todayWriterIds.contains(gm.getUserId()))
-        .map(gm -> memberRepository.findById(gm.getUserId())
-            .map(Member::getNickNm).orElse(null))
-        .filter(n -> n != null)
+        .map(GroupMember::getUserId)
+        .collect(Collectors.toList());
+    Map<String, String> nickMap = memberRepository.findAllById(nonWriterIds).stream()
+        .collect(Collectors.toMap(Member::getId, Member::getNickNm));
+    List<String> nonWriterNames = nonWriterIds.stream()
+        .map(nickMap::get)
+        .filter(Objects::nonNull)
         .collect(Collectors.toList());
 
     String groupImageUrl = group.getFileId() != null
