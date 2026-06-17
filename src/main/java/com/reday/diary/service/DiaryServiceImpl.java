@@ -1,6 +1,7 @@
 package com.reday.diary.service;
 
 import com.reday.ai.service.AiService;
+import com.reday.common.dto.PageResponse;
 import com.reday.common.exception.CustomException;
 import com.reday.common.exception.ErrorCode;
 import com.reday.common.util.IdGenerator;
@@ -89,12 +90,13 @@ public class DiaryServiceImpl implements DiaryService {
   }
 
   @Override
-  public List<DiaryResponse> getGroupFeed(String userId, String groupId) {
+  public PageResponse<DiaryResponse> getGroupFeed(String userId, String groupId, int page, int size) {
     if (!groupMemberRepository.existsByIdGroupIdAndIdUserIdAndDelYn(groupId, userId, "N")) {
       throw new CustomException(ErrorCode.GROUP_ACCESS_DENIED);
     }
-    List<Diary> diaries = diaryMapper.findGroupFeed(groupId);
-    if (diaries.isEmpty()) return Collections.emptyList();
+    int offset = page * size;
+    List<Diary> diaries = diaryMapper.findGroupFeed(groupId, size, offset);
+    if (diaries.isEmpty()) return PageResponse.of(Collections.emptyList(), page, size);
 
     List<String> diaryIds = diaries.stream().map(Diary::getId).collect(Collectors.toList());
 
@@ -128,7 +130,7 @@ public class DiaryServiceImpl implements DiaryService {
                 FileInfo::getFileGrpId,
                 Collectors.mapping(FileInfo::getFileNm, Collectors.toList())));
 
-    return diaries.stream().map(diary -> {
+    List<DiaryResponse> responses = diaries.stream().map(diary -> {
       Member member = memberMap.get(diary.getUserId());
       String nickNm          = member != null ? member.getNickNm() : null;
       String profileIcon     = member != null ? member.getProfileIcon() : null;
@@ -141,6 +143,7 @@ public class DiaryServiceImpl implements DiaryService {
           : Collections.emptyList();
       return DiaryResponse.from(diary, tags, imageUrls, nickNm, profileIcon, profileImageUrl, commentCount);
     }).collect(Collectors.toList());
+    return PageResponse.of(responses, page, size);
   }
 
   @Override
@@ -179,8 +182,8 @@ public class DiaryServiceImpl implements DiaryService {
   public DiaryResponse updateDiary(String userId, String diaryId, DiaryRequest request) {
     Diary diary = findDiaryWithAccess(userId, diaryId);
     diary.update(request.getTitle(), request.getContent(), request.getEmoji(), request.getFileGrpId());
-    List<String> tags = syncTags(diaryId, request.getTags());
-    return DiaryResponse.from(diary, tags, loadImageUrls(diary.getFileGrpId()));
+    syncTags(diaryId, request.getTags());
+    return toResponse(diary);
   }
 
   @Override

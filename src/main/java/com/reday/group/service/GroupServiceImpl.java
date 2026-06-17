@@ -108,13 +108,74 @@ public class GroupServiceImpl implements GroupService {
   public List<GroupResponse> getMyGroups(String userId) {
     List<GroupMember> memberships = groupMemberRepository.findByIdUserIdAndDelYn(userId, "N");
     if (memberships.isEmpty()) return List.of();
+
     List<String> groupIds = memberships.stream().map(GroupMember::getGroupId).collect(Collectors.toList());
+    Map<String, String> myRoleMap = memberships.stream()
+        .collect(Collectors.toMap(GroupMember::getGroupId, GroupMember::getRole));
+
+    // 배치 1: 그룹 정보
     Map<String, Group> groupMap = groupRepository.findAllById(groupIds).stream()
         .collect(Collectors.toMap(Group::getId, g -> g));
+
+    // 배치 2: 전체 그룹의 멤버
+    Map<String, List<GroupMember>> membersByGroup = groupMemberRepository
+        .findByIdGroupIdInAndDelYn(groupIds, "N").stream()
+        .collect(Collectors.groupingBy(GroupMember::getGroupId));
+
+    // 배치 3: 오늘 작성된 일기 (어느 그룹에)
+    Map<String, Set<String>> todayWritersByGroup = diaryRepository
+        .findByGroupIdInAndRegisterDateAndDelYn(groupIds, LocalDate.now(), "N").stream()
+        .collect(Collectors.groupingBy(Diary::getGroupId,
+            Collectors.mapping(Diary::getUserId, Collectors.toSet())));
+
+    // 배치 4: 그룹별 최신 일기 1건
+    Map<String, Diary> latestByGroup = groupIds.isEmpty() ? Map.of() :
+        diaryRepository.findLatestPerGroup(groupIds).stream()
+            .collect(Collectors.toMap(Diary::getGroupId, d -> d, (a, b) -> a));
+
+    // 배치 5: 미작성자 닉네임
+    Set<String> allNonWriterIds = groupIds.stream()
+        .flatMap(gId -> {
+          List<GroupMember> members = membersByGroup.getOrDefault(gId, List.of());
+          Set<String> writers = todayWritersByGroup.getOrDefault(gId, Set.of());
+          return members.stream().map(GroupMember::getUserId).filter(id -> !writers.contains(id));
+        }).collect(Collectors.toSet());
+    Map<String, String> nickMap = allNonWriterIds.isEmpty() ? Map.of() :
+        memberRepository.findAllById(allNonWriterIds).stream()
+            .collect(Collectors.toMap(Member::getId, Member::getNickNm));
+
+    // 배치 6: 그룹 이미지
+    Set<String> groupFileIds = groupMap.values().stream()
+        .map(Group::getFileId).filter(Objects::nonNull).collect(Collectors.toSet());
+    Map<String, String> groupImageMap = groupFileIds.isEmpty() ? Map.of() :
+        fileInfoRepository.findAllById(groupFileIds).stream()
+            .collect(Collectors.toMap(FileInfo::getId, FileInfo::getFileNm));
+
     return memberships.stream()
-        .map(gm -> groupMap.get(gm.getGroupId()))
+        .map(gm -> {
+          Group group = groupMap.get(gm.getGroupId());
+          if (group == null) return null;
+          String gId = group.getId();
+
+          List<GroupMember> members = membersByGroup.getOrDefault(gId, List.of());
+          Set<String> todayWriters = todayWritersByGroup.getOrDefault(gId, Set.of());
+
+          List<String> nonWriterNames = members.stream()
+              .map(GroupMember::getUserId)
+              .filter(id -> !todayWriters.contains(id))
+              .map(nickMap::get)
+              .filter(Objects::nonNull)
+              .collect(Collectors.toList());
+
+          Diary latest = latestByGroup.get(gId);
+          String groupImageUrl = group.getFileId() != null ? groupImageMap.get(group.getFileId()) : null;
+
+          return GroupResponse.from(group, (long) members.size(), (long) todayWriters.size(),
+              latest != null ? latest.getTitle() : null,
+              latest != null ? latest.getContent() : null,
+              nonWriterNames, groupImageUrl, myRoleMap.get(gId));
+        })
         .filter(Objects::nonNull)
-        .map(g -> buildGroupResponse(g, userId))
         .collect(Collectors.toList());
   }
 

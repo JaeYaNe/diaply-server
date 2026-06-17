@@ -28,6 +28,7 @@
     WHERE d.group_id = #{groupId}
       AND d.del_yn   = 'N'
     ORDER BY d.register_date DESC
+    LIMIT #{limit} OFFSET #{offset}
   </select>
 
 </mapper>

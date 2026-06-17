@@ -11,6 +11,7 @@ public interface GroupMemberRepository extends JpaRepository<GroupMember, GroupM
 
   List<GroupMember> findByIdUserIdAndDelYn(String userId, String delYn);
   List<GroupMember> findByIdGroupIdAndDelYn(String groupId, String delYn);
+  List<GroupMember> findByIdGroupIdInAndDelYn(List<String> groupIds, String delYn);
   boolean existsByIdGroupIdAndIdUserIdAndDelYn(String groupId, String userId, String delYn);
   long countByIdGroupIdAndDelYn(String groupId, String delYn);
   Optional<GroupMember> findByIdGroupIdAndIdUserIdAndDelYn(String groupId, String userId, String delYn);
