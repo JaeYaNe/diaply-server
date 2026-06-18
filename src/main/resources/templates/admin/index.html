@@ -74,8 +74,8 @@
           <div class="d-flex align-items-center gap-2 mb-2">
             <span style="font-size:1.5rem" th:text="${p.emoji}"></span>
             <strong class="text-white" th:text="${p.personaNm}"></strong>
-            <span th:class="${p.useGrok ? 'tag badge-grok text-white ms-1' : 'tag badge-deepseek text-white ms-1'}"
-                  th:text="${p.useGrok ? 'Grok' : 'DeepSeek'}"></span>
+            <span th:class="|${p.useGrok == 'Y' ? 'badge-grok' : 'badge-deepseek'} tag text-white ms-1|"
+                  th:text="${p.useGrok == 'Y' ? 'Grok' : 'DeepSeek'}"></span>
             <span th:class="${p.useYn == 'Y' ? 'tag ms-auto bg-success text-white' : 'tag ms-auto bg-secondary text-white'}"
                   th:text="${p.useYn == 'Y' ? '활성' : '비활성'}"></span>
           </div>
@@ -95,8 +95,8 @@
             <div class="col-2">
               <label class="section-title">LLM</label>
               <select class="form-select form-select-sm" th:id="'pgrok-' + ${p.personaId}">
-                <option value="Y" th:selected="${p.useGrok}">Grok</option>
-                <option value="N" th:selected="${!p.useGrok}">DeepSeek</option>
+                <option value="Y" th:selected="${p.useGrok == 'Y'}">Grok</option>
+                <option value="N" th:selected="${p.useGrok != 'Y'}">DeepSeek</option>
               </select>
             </div>
             <div class="col-2">
@@ -165,7 +165,7 @@
               <div class="section-title">페르소나 선택</div>
               <select class="form-select" id="testPersonaId">
                 <option th:each="p : ${personas}" th:value="${p.personaId}"
-                        th:text="${p.emoji + ' ' + p.personaNm}"></option>
+                        th:text="|${p.emoji} ${p.personaNm}|"></option>
               </select>
             </div>
             <div class="mb-3">
