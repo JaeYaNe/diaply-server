@@ -49,6 +49,7 @@ public class SecurityConfig {
                 "/api-docs/**",
                 "/actuator/health",
                 "/admin/**",
+                "/WEB-INF/**",
                 "/error"
             ).permitAll()
             .anyRequest().authenticated()
