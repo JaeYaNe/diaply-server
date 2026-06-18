@@ -104,6 +104,41 @@ public class AiServiceImpl implements AiService {
     throw new CustomException(ErrorCode.AI_REQUEST_FAILED);
   }
 
+  @Override
+  public Map<String, String> previewPrompt(String diaryContent, String personaId) {
+    String safeContent  = inputGuard.sanitize(diaryContent);
+    String systemPrompt = aiPersonaService.buildSystemPrompt(personaId);
+    String userMessage  = buildUserMessage(safeContent);
+    return Map.of("systemPrompt", systemPrompt, "userMessage", userMessage, "safeContent", safeContent);
+  }
+
+  @Override
+  public Map<String, String> generateReviewWithMeta(String diaryContent, String personaId) {
+    inputGuard.validate(diaryContent);
+    String safeContent  = inputGuard.sanitize(diaryContent);
+    AiPersonaEntity persona = aiPersonaService.findPersonaById(personaId);
+    String systemPrompt = aiPersonaService.buildSystemPrompt(personaId);
+    String userMessage  = buildUserMessage(safeContent);
+    boolean preferGrok  = persona.isUseGrok();
+
+    if (preferGrok) {
+      String result = tryGrok(safeContent, systemPrompt, userMessage, personaId);
+      if (result != null) return Map.of("result", truncate(result), "provider", "grok",
+          "systemPrompt", systemPrompt, "userMessage", userMessage);
+      result = tryDeepSeek(safeContent, systemPrompt, userMessage, personaId);
+      if (result != null) return Map.of("result", truncate(result), "provider", "deepseek",
+          "systemPrompt", systemPrompt, "userMessage", userMessage);
+    } else {
+      String result = tryDeepSeek(safeContent, systemPrompt, userMessage, personaId);
+      if (result != null) return Map.of("result", truncate(result), "provider", "deepseek",
+          "systemPrompt", systemPrompt, "userMessage", userMessage);
+      result = tryGrok(safeContent, systemPrompt, userMessage, personaId);
+      if (result != null) return Map.of("result", truncate(result), "provider", "grok",
+          "systemPrompt", systemPrompt, "userMessage", userMessage);
+    }
+    throw new CustomException(ErrorCode.AI_REQUEST_FAILED);
+  }
+
   private String buildUserMessage(String content) {
     Map<String, String> templates = templateRepository.findByUseYnOrderByTemplateId("Y")
         .stream().collect(Collectors.toMap(AiPromptTemplateEntity::getTemplateId, AiPromptTemplateEntity::getContent));
