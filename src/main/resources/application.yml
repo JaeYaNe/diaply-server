@@ -2,11 +2,6 @@ spring:
   profiles:
     active: local
 
-  mvc:
-    view:
-      prefix: /WEB-INF/views/
-      suffix: .jsp
-
   datasource:
     url: ${SUPABASE_URL}
     username: ${DB_USERNAME}
