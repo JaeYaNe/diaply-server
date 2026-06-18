@@ -57,7 +57,7 @@ public class Diary extends BaseEntity {
   public void update(String title, String content, String emoji, String fileGrpId) {
     this.title = title;
     this.content = content;
-    this.emoji = emoji;
+    if (emoji != null) this.emoji = emoji;
     if (fileGrpId != null) this.fileGrpId = fileGrpId;
     this.aiResult = null;
     this.aiPersonaId = null;
