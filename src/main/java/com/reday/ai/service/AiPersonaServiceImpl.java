@@ -1,5 +1,6 @@
 package com.reday.ai.service;
 
+import com.reday.ai.dto.AiPersonaCreateRequest;
 import com.reday.ai.dto.AiPersonaResponse;
 import com.reday.ai.dto.AiPersonaUpdateRequest;
 import com.reday.ai.dto.AiPromptTemplateResponse;
@@ -58,6 +59,24 @@ public class AiPersonaServiceImpl implements AiPersonaService {
 
   @Override
   @Transactional
+  public AiPersonaResponse createPersona(AiPersonaCreateRequest req) {
+    if (personaRepository.existsById(req.getPersonaId())) {
+      throw new CustomException(ErrorCode.AI_PERSONA_NOT_FOUND);
+    }
+    AiPersonaEntity entity = AiPersonaEntity.builder()
+        .personaId(req.getPersonaId().toUpperCase())
+        .personaNm(req.getPersonaNm())
+        .emoji(req.getEmoji())
+        .useGrok(req.getUseGrok() != null ? req.getUseGrok() : "N")
+        .personaDesc(req.getPersonaDesc())
+        .displayOrder(req.getDisplayOrder())
+        .useYn(req.getUseYn() != null ? req.getUseYn() : "Y")
+        .build();
+    return AiPersonaResponse.from(personaRepository.save(entity));
+  }
+
+  @Override
+  @Transactional
   public AiPersonaResponse updatePersona(String personaId, AiPersonaUpdateRequest request) {
     AiPersonaEntity persona = personaRepository.findById(personaId)
         .orElseThrow(() -> new CustomException(ErrorCode.AI_PERSONA_NOT_FOUND));
@@ -65,6 +84,15 @@ public class AiPersonaServiceImpl implements AiPersonaService {
         request.getPersonaNm(), request.getEmoji(), request.getUseGrok(),
         request.getPersonaDesc(), request.getDisplayOrder(), request.getUseYn());
     return AiPersonaResponse.from(persona);
+  }
+
+  @Override
+  @Transactional
+  public void deletePersona(String personaId) {
+    if (!personaRepository.existsById(personaId)) {
+      throw new CustomException(ErrorCode.AI_PERSONA_NOT_FOUND);
+    }
+    personaRepository.deleteById(personaId);
   }
 
   @Override

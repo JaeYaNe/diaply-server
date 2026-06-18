@@ -4,6 +4,7 @@ import com.reday.admin.dto.AdminTestRequest;
 import com.reday.admin.dto.AdminTestResultDto;
 import com.reday.admin.entity.AdminPromptLogEntity;
 import com.reday.admin.service.AdminService;
+import com.reday.ai.dto.AiPersonaCreateRequest;
 import com.reday.ai.dto.AiPersonaUpdateRequest;
 import com.reday.ai.dto.AiPromptTemplateUpdateRequest;
 import com.reday.ai.service.AiPersonaService;
@@ -41,11 +42,24 @@ public class AdminApiController {
     return ResponseEntity.ok(ApiResponse.ok(aiPersonaService.findAllPersonas()));
   }
 
+  @PostMapping("/personas")
+  public ResponseEntity<?> createPersona(@RequestBody AiPersonaCreateRequest req, HttpSession session) {
+    if (!isLoggedIn(session)) return unauthorized();
+    return ResponseEntity.ok(ApiResponse.ok(aiPersonaService.createPersona(req)));
+  }
+
   @PutMapping("/personas/{personaId}")
   public ResponseEntity<?> updatePersona(@PathVariable String personaId,
       @RequestBody AiPersonaUpdateRequest req, HttpSession session) {
     if (!isLoggedIn(session)) return unauthorized();
     return ResponseEntity.ok(ApiResponse.ok(aiPersonaService.updatePersona(personaId, req)));
+  }
+
+  @DeleteMapping("/personas/{personaId}")
+  public ResponseEntity<?> deletePersona(@PathVariable String personaId, HttpSession session) {
+    if (!isLoggedIn(session)) return unauthorized();
+    aiPersonaService.deletePersona(personaId);
+    return ResponseEntity.ok(ApiResponse.ok(null));
   }
 
   // ─── 프롬프트 템플릿 ─────────────────────────────────────────
