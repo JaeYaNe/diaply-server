@@ -48,7 +48,8 @@ public class SecurityConfig {
                 "/swagger-ui/**",
                 "/api-docs/**",
                 "/actuator/health",
-                "/admin/**"
+                "/admin/**",
+                "/error"
             ).permitAll()
             .anyRequest().authenticated()
         )
