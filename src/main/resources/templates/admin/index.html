@@ -111,7 +111,7 @@
               </select>
             </div>
           </div>
-          <button class="btn btn-sm btn-primary" th:onclick="'savePersona(\'' + ${p.personaId} + '\')'">
+          <button class="btn btn-sm btn-primary" th:attr="data-id=${p.personaId}" onclick="savePersona(this.dataset.id)">
             <i class="bi bi-check-lg me-1"></i>저장
           </button>
         </div>
@@ -143,7 +143,7 @@
           </div>
           <textarea class="form-control form-control-sm mb-2" th:id="'tcontent-' + ${t.templateId}" rows="6" th:text="${t.content}"></textarea>
           <div class="d-flex gap-2">
-            <button class="btn btn-sm btn-primary" th:onclick="'saveTemplate(\'' + ${t.templateId} + '\')'">
+            <button class="btn btn-sm btn-primary" th:attr="data-id=${t.templateId}" onclick="saveTemplate(this.dataset.id)">
               <i class="bi bi-check-lg me-1"></i>저장
             </button>
             <select class="form-select form-select-sm w-auto" th:id="'tuseyn-' + ${t.templateId}">
