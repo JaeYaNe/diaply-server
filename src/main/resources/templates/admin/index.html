@@ -4,591 +4,470 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>RE:DAY Admin</title>
-  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
-  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+  <script>
+    (function(){
+      const s = localStorage.getItem('adminTheme');
+      const dark = s ? s === 'dark' : window.matchMedia('(prefers-color-scheme: dark)').matches;
+      if (dark) document.documentElement.classList.add('dark');
+    })();
+  </script>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>tailwind.config = { darkMode: 'class' }</script>
   <style>
-    :root { --primary:#e63f4e; --bg:#0f0f1a; --card:#1a1a2e; --border:#2a2a3e; }
-    body { background:var(--bg); color:#e0e0e0; font-family:'Segoe UI',sans-serif; }
-    .navbar { background:var(--card)!important; border-bottom:1px solid var(--border); }
-    .navbar-brand { color:var(--primary)!important; font-weight:900; font-size:1.3rem; }
-    .nav-tabs { border-color:var(--border); }
-    .nav-tabs .nav-link { color:#888; border:none; border-bottom:2px solid transparent; }
-    .nav-tabs .nav-link:hover { color:#ccc; border-color:transparent; }
-    .nav-tabs .nav-link.active { color:var(--primary); background:transparent; border-bottom:2px solid var(--primary); }
-    .card { background:var(--card); border:1px solid var(--border); border-radius:12px; }
-    .form-control, .form-select { background:#0f0f1a; border-color:var(--border); color:#e0e0e0; }
-    .form-control:focus, .form-select:focus { background:#0f0f1a; border-color:var(--primary); color:#e0e0e0; box-shadow:0 0 0 .2rem #e63f4e22; }
-    .btn-primary { background:var(--primary); border-color:var(--primary); }
-    .btn-primary:hover { background:#c8303e; border-color:#c8303e; }
-    .btn-outline-secondary { border-color:var(--border); color:#888; }
-    .btn-outline-secondary:hover { background:var(--border); color:#ccc; }
-    .btn-outline-danger { border-color:#e63f4e44; color:#e63f4e99; }
-    .btn-outline-danger:hover { background:#e63f4e22; color:#e63f4e; border-color:#e63f4e; }
-    .badge-grok { background:#7c3aed; }
-    .badge-deepseek { background:#0ea5e9; }
-    .table { color:#ccc; }
-    .table thead th { color:#888; border-color:var(--border); font-size:.75rem; text-transform:uppercase; }
-    .table td { border-color:var(--border); vertical-align:middle; }
-    .prompt-box { background:#0a0a14; border:1px solid var(--border); border-radius:8px; padding:1rem; font-family:monospace; font-size:.8rem; line-height:1.6; white-space:pre-wrap; word-break:break-all; overflow-y:auto; color:#a0e0a0; }
-    .prompt-box.user { color:#a0c0f0; }
-    .prompt-box.result { color:#f0c060; }
-    .section-title { color:#888; font-size:.7rem; text-transform:uppercase; letter-spacing:.1em; margin-bottom:.5rem; }
-    .spinner-border { width:1.2rem; height:1.2rem; }
-    .log-row:hover { background:#1e1e30; cursor:pointer; }
-    .tag { display:inline-block; padding:.15rem .5rem; border-radius:4px; font-size:.7rem; font-weight:600; margin-right:.3rem; }
-    .elapsed { color:#888; font-size:.75rem; }
-    textarea.form-control { min-height:80px; resize:vertical; }
-    .persona-card { border:1px solid var(--border); border-radius:8px; padding:1rem; margin-bottom:.75rem; transition:.2s; }
-    .persona-card:hover { border-color:#e63f4e55; }
-    .persona-card.new-card { border-color:#e63f4e55; background:#1a1a2e; }
-    .template-card { border:1px solid var(--border); border-radius:8px; padding:1rem; margin-bottom:.75rem; }
-    .persona-chip { padding:.4rem .6rem; border-radius:8px; cursor:pointer; border:1px solid var(--border); margin-bottom:.35rem; display:flex; align-items:center; gap:.4rem; transition:.15s; }
-    .persona-chip:hover { border-color:#e63f4e55; background:#1a1a2e; }
-    .persona-chip.active { border-color:var(--primary); background:#e63f4e15; }
-    .persona-chip .chip-emoji { font-size:1.2rem; flex-shrink:0; }
-    .persona-chip .chip-nm { font-size:.82rem; color:#ddd; flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-    .persona-chip .chip-llm { font-size:.6rem; padding:.1rem .3rem; border-radius:3px; font-weight:700; flex-shrink:0; }
-    #toastBox { position:fixed; bottom:1.5rem; right:1.5rem; z-index:9999; }
-    .test-layout { display:flex; gap:12px; height:calc(100vh - 180px); }
-    .test-sidebar { width:160px; min-width:140px; overflow-y:auto; flex-shrink:0; }
-    .test-main { flex:1; display:flex; flex-direction:column; gap:10px; min-width:0; overflow:hidden; }
-    .test-input-row { flex-shrink:0; display:flex; gap:8px; }
-    .test-input-row textarea { flex:1; height:80px !important; min-height:80px !important; }
-    .test-input-row .btn-col { display:flex; flex-direction:column; gap:6px; flex-shrink:0; }
-    .test-preview { flex:1; display:grid; grid-template-columns:1fr 1fr; gap:10px; min-height:0; overflow:hidden; }
-    .test-preview .preview-panel { display:flex; flex-direction:column; min-height:0; }
-    .test-preview .preview-panel .prompt-box { flex:1; max-height:none; }
-    .test-result-panel { display:flex; flex-direction:column; min-height:0; }
-    .test-result-panel .result-top { flex:1; min-height:0; }
-    .test-result-panel .result-bottom { flex-shrink:0; margin-top:8px; }
+    *::-webkit-scrollbar { width: 5px; height: 5px; }
+    *::-webkit-scrollbar-track { background: transparent; }
+    *::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 99px; }
+    *::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+    .dark *::-webkit-scrollbar-thumb { background: #334155; }
+    .dark *::-webkit-scrollbar-thumb:hover { background: #475569; }
+    textarea { resize: vertical; }
+    select option { background: inherit; }
   </style>
 </head>
-<body>
+<body class="h-screen flex flex-col bg-slate-100 dark:bg-slate-950 text-slate-900 dark:text-slate-100 overflow-hidden">
 
-<!-- Navbar -->
-<nav class="navbar px-4 mb-0">
-  <span class="navbar-brand">RE:DAY Admin</span>
-  <div class="d-flex align-items-center gap-3">
-    <span class="text-secondary small">AI 프롬프트 관리 콘솔</span>
-    <a href="/admin/logout" class="btn btn-sm btn-outline-secondary">로그아웃</a>
+<!-- Header -->
+<header class="h-11 flex-shrink-0 flex items-center justify-between px-4 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800">
+  <div class="flex items-center gap-2">
+    <span class="font-black text-red-500 tracking-tight">RE:DAY</span>
+    <span class="text-xs text-slate-400">Admin Console</span>
   </div>
-</nav>
+  <div class="flex items-center gap-2">
+    <button onclick="toggleTheme()" class="w-8 h-8 flex items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors text-sm">
+      <span id="themeIcon">🌙</span>
+    </button>
+    <a href="/admin/logout" class="text-xs px-3 py-1.5 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-500 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors">로그아웃</a>
+  </div>
+</header>
 
-<!-- Tabs -->
-<div class="container-fluid px-4 pt-3">
-  <ul class="nav nav-tabs mb-4" id="mainTabs">
-    <li class="nav-item"><a class="nav-link active" data-bs-toggle="tab" href="#tab-personas"><i class="bi bi-person-badge me-1"></i>페르소나</a></li>
-    <li class="nav-item"><a class="nav-link"        data-bs-toggle="tab" href="#tab-templates"><i class="bi bi-file-code me-1"></i>프롬프트 템플릿</a></li>
-    <li class="nav-item"><a class="nav-link"        data-bs-toggle="tab" href="#tab-test"><i class="bi bi-play-circle me-1"></i>LLM 테스트</a></li>
-    <li class="nav-item"><a class="nav-link"        data-bs-toggle="tab" href="#tab-logs"><i class="bi bi-journal-text me-1"></i>실행 로그</a></li>
-  </ul>
+<!-- Main -->
+<main class="flex flex-1 overflow-hidden">
 
-  <div class="tab-content">
+  <!-- ── Left Panel ───────────────────────────────────────── -->
+  <aside class="w-[460px] flex-shrink-0 flex flex-col bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800">
 
-    <!-- ═══ TAB 1: 페르소나 ═══════════════════════════════════════ -->
-    <div class="tab-pane fade show active" id="tab-personas">
-      <div class="d-flex justify-content-between align-items-center mb-3">
-        <h6 class="mb-0 text-white">AI 페르소나 관리</h6>
-        <button class="btn btn-sm btn-primary" onclick="toggleNewPersonaForm()">
-          <i class="bi bi-plus-lg me-1"></i>새 페르소나 추가
-        </button>
-      </div>
-
-      <!-- 새 페르소나 추가 폼 -->
-      <div id="newPersonaForm" class="persona-card new-card mb-3" style="display:none">
-        <div class="d-flex align-items-center gap-2 mb-3">
-          <i class="bi bi-plus-circle text-primary" style="font-size:1.2rem"></i>
-          <strong class="text-primary">새 페르소나</strong>
-        </div>
-        <div class="mb-2">
-          <div class="section-title">페르소나 설명 (시스템 프롬프트 [페르소나] 섹션)</div>
-          <textarea class="form-control form-control-sm" id="new-pdesc" rows="5" placeholder="페르소나 프롬프트를 입력하세요..."></textarea>
-        </div>
-        <div class="row g-2 mb-3">
-          <div class="col-3">
-            <label class="section-title">페르소나 ID (영문대문자)</label>
-            <input class="form-control form-control-sm" id="new-pid" placeholder="예: COMEDY" style="text-transform:uppercase">
-          </div>
-          <div class="col-3">
-            <label class="section-title">이름</label>
-            <input class="form-control form-control-sm" id="new-pnm" placeholder="예: 개그맨">
-          </div>
-          <div class="col-1">
-            <label class="section-title">이모지</label>
-            <input class="form-control form-control-sm" id="new-pemoji" placeholder="😂">
-          </div>
-          <div class="col-2">
-            <label class="section-title">LLM</label>
-            <select class="form-select form-select-sm" id="new-pgrok">
-              <option value="N">DeepSeek</option>
-              <option value="Y">Grok</option>
-            </select>
-          </div>
-          <div class="col-1">
-            <label class="section-title">순서</label>
-            <input type="number" class="form-control form-control-sm" id="new-porder" value="99">
-          </div>
-          <div class="col-2">
-            <label class="section-title">사용여부</label>
-            <select class="form-select form-select-sm" id="new-puseyn">
-              <option value="Y">Y</option>
-              <option value="N">N</option>
-            </select>
-          </div>
-        </div>
-        <div class="d-flex gap-2">
-          <button class="btn btn-sm btn-primary" onclick="createPersona()">
-            <i class="bi bi-plus-lg me-1"></i>생성
-          </button>
-          <button class="btn btn-sm btn-outline-secondary" onclick="toggleNewPersonaForm()">취소</button>
-        </div>
-      </div>
-
-      <!-- 기존 페르소나 목록 -->
-      <div id="personaList">
-        <div th:each="p : ${personas}" class="persona-card" th:id="'pcard-' + ${p.personaId}">
-          <div class="d-flex align-items-center gap-2 mb-2">
-            <span style="font-size:1.5rem" th:text="${p.emoji}"></span>
-            <strong class="text-white" th:text="${p.personaNm}"></strong>
-            <span th:class="|${p.useGrok == 'Y' ? 'badge-grok' : 'badge-deepseek'} tag text-white ms-1|"
-                  th:text="${p.useGrok == 'Y' ? 'Grok' : 'DeepSeek'}"></span>
-            <span th:class="${p.useYn == 'Y' ? 'tag bg-success text-white' : 'tag bg-secondary text-white'}"
-                  th:text="${p.useYn == 'Y' ? '활성' : '비활성'}"></span>
-            <button class="btn btn-sm btn-outline-danger ms-auto"
-                    th:attr="data-id=${p.personaId}" onclick="deletePersona(this.dataset.id)">
-              <i class="bi bi-trash3"></i>
-            </button>
-          </div>
-          <div class="mb-2">
-            <div class="section-title">페르소나 설명 (시스템 프롬프트 [페르소나] 섹션)</div>
-            <textarea class="form-control form-control-sm" th:id="'pdesc-' + ${p.personaId}" rows="5" th:text="${p.personaDesc}"></textarea>
-          </div>
-          <div class="row g-2 mb-2">
-            <div class="col-4">
-              <label class="section-title">이름</label>
-              <input class="form-control form-control-sm" th:id="'pnm-' + ${p.personaId}" th:value="${p.personaNm}">
-            </div>
-            <div class="col-2">
-              <label class="section-title">이모지</label>
-              <input class="form-control form-control-sm" th:id="'pemoji-' + ${p.personaId}" th:value="${p.emoji}">
-            </div>
-            <div class="col-2">
-              <label class="section-title">LLM</label>
-              <select class="form-select form-select-sm" th:id="'pgrok-' + ${p.personaId}">
-                <option value="Y" th:selected="${p.useGrok == 'Y'}">Grok</option>
-                <option value="N" th:selected="${p.useGrok != 'Y'}">DeepSeek</option>
-              </select>
-            </div>
-            <div class="col-2">
-              <label class="section-title">순서</label>
-              <input type="number" class="form-control form-control-sm" th:id="'porder-' + ${p.personaId}" th:value="${p.displayOrder}">
-            </div>
-            <div class="col-2">
-              <label class="section-title">사용여부</label>
-              <select class="form-select form-select-sm" th:id="'puseyn-' + ${p.personaId}">
-                <option value="Y" th:selected="${p.useYn == 'Y'}">Y</option>
-                <option value="N" th:selected="${p.useYn != 'Y'}">N</option>
-              </select>
-            </div>
-          </div>
-          <button class="btn btn-sm btn-primary" th:attr="data-id=${p.personaId}" onclick="savePersona(this.dataset.id)">
-            <i class="bi bi-check-lg me-1"></i>저장
-          </button>
-        </div>
-      </div>
+    <!-- Left tabs -->
+    <div class="flex flex-shrink-0 border-b border-slate-200 dark:border-slate-800">
+      <button id="ltab-persona" onclick="switchLeftTab('persona')"
+        class="flex-1 py-2.5 text-sm font-semibold text-red-500 border-b-2 border-red-500 transition-colors">페르소나</button>
+      <button id="ltab-rules" onclick="switchLeftTab('rules')"
+        class="flex-1 py-2.5 text-sm font-medium text-slate-400 border-b-2 border-transparent hover:text-slate-600 dark:hover:text-slate-200 transition-colors">규칙 템플릿</button>
     </div>
 
-    <!-- ═══ TAB 2: 프롬프트 템플릿 ══════════════════════════════════ -->
-    <div class="tab-pane fade" id="tab-templates">
-      <div class="d-flex justify-content-between align-items-center mb-3">
-        <h6 class="mb-0 text-white">프롬프트 템플릿 관리</h6>
-        <span class="text-secondary small">시스템 프롬프트 구성 블록을 편집합니다.</span>
-      </div>
-      <div id="templateList">
-        <div th:each="t : ${templates}" class="template-card">
-          <div class="d-flex align-items-center gap-2 mb-2">
-            <code class="text-warning" th:text="${t.templateId}"></code>
-            <span class="text-secondary small" th:text="${t.templateNm}"></span>
-            <span th:class="${t.useYn == 'Y' ? 'tag ms-auto bg-success text-white' : 'tag ms-auto bg-secondary text-white'}"
-                  th:text="${t.useYn == 'Y' ? '활성' : '비활성'}"></span>
-          </div>
-          <div class="mb-1 text-muted" style="font-size:.75rem">
-            <th:block th:switch="${t.templateId}">
-              <span th:case="'INJECTION_GUARD'">📌 인젝션 방어 - 시스템 프롬프트 첫 번째 블록</span>
-              <span th:case="'ROLE_LOCK'">🔒 역할 고정 - 시스템 프롬프트 두 번째 블록</span>
-              <span th:case="'OUTPUT_RULE'">📝 출력 규칙 - 시스템 프롬프트 마지막 블록</span>
-              <span th:case="'USER_WRAPPER'">💬 유저 메시지 래퍼 - {content} 자리에 일기 내용 삽입</span>
-              <span th:case="*">기타 템플릿</span>
+    <!-- Scrollable content -->
+    <div class="flex-1 overflow-y-auto">
+
+      <!-- Persona panel -->
+      <div id="panel-persona" class="p-4 space-y-3">
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-400 dark:text-slate-500 uppercase tracking-wider mb-1.5">페르소나 선택</label>
+          <select id="personaSelect" onchange="onPersonaChange(this.value)"
+            class="w-full px-3 py-2.5 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-red-500 focus:border-transparent">
+            <option value="NEW">＋ 새 페르소나 추가</option>
+            <th:block th:each="p : ${personas}">
+              <option th:value="${p.personaId}" th:text="|${p.emoji} ${p.personaNm}|"></option>
             </th:block>
+          </select>
+        </div>
+
+        <div id="pidRow" class="hidden">
+          <label class="block text-xs font-semibold text-slate-400 dark:text-slate-500 uppercase tracking-wider mb-1.5">페르소나 ID <span class="text-red-400 normal-case font-normal">(영문대문자)</span></label>
+          <input id="p-id" placeholder="예: COMEDY" autocomplete="off" oninput="this.value=this.value.toUpperCase()"
+            class="w-full px-3 py-2.5 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-red-500 font-mono">
+        </div>
+
+        <div class="grid grid-cols-3 gap-2">
+          <div class="col-span-2">
+            <label class="block text-xs font-semibold text-slate-400 dark:text-slate-500 uppercase tracking-wider mb-1.5">이름</label>
+            <input id="p-nm" placeholder="페르소나 이름"
+              class="w-full px-3 py-2.5 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-red-500">
           </div>
-          <textarea class="form-control form-control-sm mb-2" th:id="'tcontent-' + ${t.templateId}" rows="6" th:text="${t.content}"></textarea>
-          <div class="d-flex gap-2">
-            <button class="btn btn-sm btn-primary" th:attr="data-id=${t.templateId}" onclick="saveTemplate(this.dataset.id)">
-              <i class="bi bi-check-lg me-1"></i>저장
-            </button>
-            <select class="form-select form-select-sm w-auto" th:id="'tuseyn-' + ${t.templateId}">
-              <option value="Y" th:selected="${t.useYn == 'Y'}">사용</option>
-              <option value="N" th:selected="${t.useYn != 'Y'}">미사용</option>
+          <div>
+            <label class="block text-xs font-semibold text-slate-400 dark:text-slate-500 uppercase tracking-wider mb-1.5">이모지</label>
+            <input id="p-emoji" placeholder="🤖"
+              class="w-full px-3 py-2.5 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-red-500 text-center">
+          </div>
+        </div>
+
+        <div class="grid grid-cols-3 gap-2">
+          <div>
+            <label class="block text-xs font-semibold text-slate-400 dark:text-slate-500 uppercase tracking-wider mb-1.5">LLM 모델</label>
+            <select id="p-grok"
+              class="w-full px-3 py-2.5 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-red-500">
+              <option value="N">DeepSeek</option>
+              <option value="Y">Grok (xAI)</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-400 dark:text-slate-500 uppercase tracking-wider mb-1.5">정렬순서</label>
+            <input id="p-order" type="number" value="99"
+              class="w-full px-3 py-2.5 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-red-500">
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-400 dark:text-slate-500 uppercase tracking-wider mb-1.5">사용여부</label>
+            <select id="p-useyn"
+              class="w-full px-3 py-2.5 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-red-500">
+              <option value="Y">사용</option>
+              <option value="N">미사용</option>
             </select>
           </div>
         </div>
-      </div>
-    </div>
 
-    <!-- ═══ TAB 3: LLM 테스트 ═════════════════════════════════════ -->
-    <div class="tab-pane fade" id="tab-test">
-      <div class="test-layout">
-
-        <!-- 페르소나 사이드바 -->
-        <div class="test-sidebar">
-          <div class="section-title mb-2">페르소나</div>
-          <div id="personaSidebar">
-            <div th:each="p : ${personas}"
-                 class="persona-chip"
-                 th:id="'pchip-' + ${p.personaId}"
-                 th:attr="data-id=${p.personaId}"
-                 onclick="selectPersona(this.dataset.id)">
-              <span class="chip-emoji" th:text="${p.emoji}"></span>
-              <span class="chip-nm" th:text="${p.personaNm}"></span>
-              <span th:class="|chip-llm text-white ${p.useGrok == 'Y' ? 'badge-grok' : 'badge-deepseek'}|"
-                    th:text="${p.useGrok == 'Y' ? 'G' : 'D'}"></span>
-            </div>
-          </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-400 dark:text-slate-500 uppercase tracking-wider mb-1.5">프롬프트 내용 <span class="normal-case font-normal text-slate-400">([페르소나] 섹션)</span></label>
+          <textarea id="p-desc" rows="13" placeholder="페르소나 프롬프트를 입력하세요..."
+            class="w-full px-3 py-2.5 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-red-500 font-mono leading-relaxed"></textarea>
         </div>
 
-        <!-- 메인 영역 -->
-        <div class="test-main">
+        <div class="flex gap-2 pb-2">
+          <button id="btnSavePersona" onclick="saveOrCreatePersona()"
+            class="flex-1 py-2.5 text-sm font-semibold bg-red-500 hover:bg-red-600 text-white rounded-lg transition-colors">저장</button>
+          <button id="btnDeletePersona" onclick="deleteCurrentPersona()"
+            class="px-4 py-2.5 text-sm border border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400 hover:text-red-500 hover:border-red-300 dark:hover:border-red-800 rounded-lg transition-colors">삭제</button>
+        </div>
+      </div>
 
-          <!-- 입력 행 -->
-          <div class="test-input-row">
-            <textarea class="form-control" id="testDiaryContent"
-              placeholder="일기 내용을 입력하세요..." oninput="scheduleDebouncedPreview()"></textarea>
-            <div class="btn-col">
-              <button class="btn btn-outline-secondary btn-sm" onclick="previewPrompt()" id="btnPreview">
-                <i class="bi bi-eye"></i><br><span style="font-size:.7rem">미리보기</span>
-              </button>
-              <button class="btn btn-primary btn-sm" onclick="runTest()" id="btnRun">
-                <i class="bi bi-play-fill"></i><br><span style="font-size:.7rem">실행</span>
-              </button>
-            </div>
-          </div>
+      <!-- Rules panel -->
+      <div id="panel-rules" class="hidden p-4 space-y-3">
+        <div class="grid grid-cols-4 gap-1 bg-slate-100 dark:bg-slate-800 rounded-xl p-1">
+          <button id="rtab-INJECTION_GUARD" onclick="switchRuleTab('INJECTION_GUARD')"
+            class="py-1.5 text-xs rounded-lg font-medium transition-colors text-slate-500 dark:text-slate-400">인젝션</button>
+          <button id="rtab-ROLE_LOCK" onclick="switchRuleTab('ROLE_LOCK')"
+            class="py-1.5 text-xs rounded-lg font-medium transition-colors text-slate-500 dark:text-slate-400">역할고정</button>
+          <button id="rtab-OUTPUT_RULE" onclick="switchRuleTab('OUTPUT_RULE')"
+            class="py-1.5 text-xs rounded-lg font-medium transition-colors text-slate-500 dark:text-slate-400">출력규칙</button>
+          <button id="rtab-USER_WRAPPER" onclick="switchRuleTab('USER_WRAPPER')"
+            class="py-1.5 text-xs rounded-lg font-medium transition-colors text-slate-500 dark:text-slate-400">유저래퍼</button>
+        </div>
+        <p id="ruleDesc" class="text-xs text-slate-400"></p>
+        <textarea id="ruleContent" rows="24" placeholder="템플릿 내용..."
+          class="w-full px-3 py-2.5 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-red-500 font-mono leading-relaxed"></textarea>
+        <div class="flex gap-2 pb-2">
+          <select id="ruleUseYn"
+            class="px-3 py-2.5 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-red-500">
+            <option value="Y">사용</option>
+            <option value="N">미사용</option>
+          </select>
+          <button onclick="saveCurrentTemplate()"
+            class="flex-1 py-2.5 text-sm font-semibold bg-red-500 hover:bg-red-600 text-white rounded-lg transition-colors">저장</button>
+        </div>
+      </div>
+    </div>
+  </aside>
 
-          <!-- 상태 바 -->
-          <div id="testStatusBar" style="display:none" class="d-flex align-items-center gap-3">
-            <span id="rProvider" class="tag text-white"></span>
-            <span id="rElapsed" class="elapsed"></span>
-            <span id="rLogId" class="text-secondary small"></span>
-          </div>
+  <!-- ── Right Panel ─────────────────────────────────────── -->
+  <section class="flex-1 flex flex-col overflow-hidden bg-slate-50 dark:bg-slate-950">
 
-          <!-- 프롬프트 미리보기 + 결과 -->
-          <div class="test-preview" id="testResult" style="display:none">
-            <div class="preview-panel">
-              <div class="section-title"><i class="bi bi-cpu me-1"></i>System Prompt</div>
-              <pre class="prompt-box" id="rSystemPrompt"></pre>
-            </div>
-            <div class="test-result-panel">
-              <div class="result-top">
-                <div class="section-title"><i class="bi bi-chat-left me-1"></i>User Message</div>
-                <pre class="prompt-box user" id="rUserMessage" style="max-height:200px"></pre>
-              </div>
-              <div class="result-bottom" id="resultSection" style="display:none">
-                <div class="section-title"><i class="bi bi-stars me-1"></i>LLM 결과</div>
-                <pre class="prompt-box result" id="rLlmResult" style="max-height:200px"></pre>
-              </div>
-            </div>
-          </div>
-
-          <!-- 플레이스홀더 -->
-          <div id="testPlaceholder" class="text-center text-secondary py-5">
-            <i class="bi bi-arrow-left-circle" style="font-size:2rem"></i>
-            <p class="mt-2 small">왼쪽에서 페르소나를 선택하고 일기 내용을 입력하세요</p>
-          </div>
-          <div id="testLoading" style="display:none" class="text-center py-5">
-            <div class="spinner-border text-primary me-2"></div>
-            <span class="text-secondary">LLM 응답 대기 중...</span>
-          </div>
+    <!-- Diary input -->
+    <div class="flex-shrink-0 p-4 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800">
+      <div class="flex gap-3 items-start">
+        <div class="flex-1 min-w-0">
+          <label class="block text-xs font-semibold text-slate-400 dark:text-slate-500 uppercase tracking-wider mb-1.5">
+            일기 내용
+            <span id="selectedBadge" class="ml-2 normal-case font-normal text-red-400"></span>
+          </label>
+          <textarea id="diaryContent" rows="3" placeholder="LLM에 전달할 일기 내용을 입력하세요..."
+            class="w-full px-3 py-2.5 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-red-500 resize-none"
+            oninput="scheduleDebouncedPreview()"></textarea>
+        </div>
+        <div class="flex flex-col gap-2 pt-6 flex-shrink-0">
+          <button id="btnPreview" onclick="previewPrompt()"
+            class="px-4 py-2 text-xs font-medium border border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors disabled:opacity-40 whitespace-nowrap">미리보기</button>
+          <button id="btnRun" onclick="runTest()"
+            class="px-4 py-2 text-xs font-semibold bg-red-500 hover:bg-red-600 text-white rounded-lg transition-colors disabled:opacity-40 whitespace-nowrap">LLM 실행</button>
         </div>
       </div>
     </div>
 
-    <!-- ═══ TAB 4: 실행 로그 ══════════════════════════════════════ -->
-    <div class="tab-pane fade" id="tab-logs">
-      <div class="d-flex justify-content-between align-items-center mb-3">
-        <h6 class="mb-0 text-white">LLM 실행 로그</h6>
-        <button class="btn btn-sm btn-outline-secondary" onclick="loadLogs(0)">
-          <i class="bi bi-arrow-clockwise me-1"></i>새로고침
-        </button>
-      </div>
-      <div class="table-responsive">
-        <table class="table table-hover table-sm">
-          <thead><tr>
-            <th>#</th><th>페르소나</th><th>입력(일기)</th>
-            <th>System Prompt</th><th>User Message</th>
-            <th>LLM 결과</th><th>Provider</th><th>응답ms</th><th>일시</th>
-          </tr></thead>
-          <tbody id="logTableBody">
-            <tr><td colspan="9" class="text-center text-secondary py-4">로그 탭을 클릭하면 자동 로드됩니다</td></tr>
-          </tbody>
-        </table>
-      </div>
-      <nav><ul class="pagination pagination-sm justify-content-center" id="logPagination"></ul></nav>
+    <!-- Results -->
+    <div class="flex-1 overflow-y-auto p-4 space-y-4">
 
-      <div class="modal fade" id="logModal" tabindex="-1">
-        <div class="modal-dialog modal-xl modal-dialog-scrollable">
-          <div class="modal-content" style="background:var(--card);border:1px solid var(--border)">
-            <div class="modal-header border-secondary">
-              <h6 class="modal-title text-white">로그 상세 <span id="mLogId" class="text-secondary small"></span></h6>
-              <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
-            </div>
-            <div class="modal-body">
-              <div class="row g-3">
-                <div class="col-md-6">
-                  <div class="section-title">페르소나 / Provider / 소요시간</div>
-                  <div class="d-flex gap-2 mb-3">
-                    <span id="mPersona" class="tag text-white"></span>
-                    <span id="mProvider" class="tag text-white"></span>
-                    <span id="mElapsed" class="elapsed"></span>
-                  </div>
-                  <div class="section-title">원본 일기 내용 (입력)</div>
-                  <pre class="prompt-box" style="color:#ccc" id="mDiaryContent"></pre>
-                </div>
-                <div class="col-md-6">
-                  <div class="section-title">LLM 결과</div>
-                  <pre class="prompt-box result" id="mLlmResult"></pre>
-                </div>
-                <div class="col-12">
-                  <div class="section-title">System Prompt — LLM에 전달된 전문</div>
-                  <pre class="prompt-box" id="mSystemPrompt"></pre>
-                </div>
-                <div class="col-12">
-                  <div class="section-title">User Message — LLM에 전달된 전문</div>
-                  <pre class="prompt-box user" id="mUserMessage"></pre>
-                </div>
-              </div>
-            </div>
+      <div id="resultPlaceholder" class="flex flex-col items-center justify-center py-20 text-slate-300 dark:text-slate-700 select-none">
+        <svg class="w-10 h-10 mb-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M9.75 3.104v5.714a2.25 2.25 0 01-.659 1.591L5 14.5M9.75 3.104c-.251.023-.501.05-.75.082m.75-.082a24.301 24.301 0 014.5 0m0 0v5.714c0 .597.237 1.17.659 1.591L19 14.5M14.25 3.104c.251.023.501.05.75.082M19 14.5v4.25A2.25 2.25 0 0116.75 21H7.25A2.25 2.25 0 015 18.75V14.5"/>
+        </svg>
+        <p class="text-sm">페르소나를 선택하고 일기 내용을 입력하세요</p>
+      </div>
+
+      <div id="resultLoading" class="hidden flex flex-col items-center justify-center py-20">
+        <div class="w-7 h-7 border-2 border-red-500 border-t-transparent rounded-full animate-spin mb-3"></div>
+        <p class="text-sm text-slate-400">LLM 응답 대기 중...</p>
+      </div>
+
+      <div id="resultContent" class="hidden space-y-4">
+        <!-- Status bar -->
+        <div id="statusBar" class="hidden flex items-center gap-3">
+          <span id="rProvider" class="px-2 py-0.5 rounded text-xs font-bold text-white"></span>
+          <span id="rElapsed" class="text-xs text-slate-400"></span>
+          <span id="rLogId" class="text-xs text-slate-500"></span>
+        </div>
+
+        <!-- System Prompt -->
+        <div>
+          <div class="flex items-baseline gap-2 mb-2">
+            <span class="text-xs font-bold uppercase tracking-wider text-emerald-500">System Prompt</span>
+            <span class="text-xs text-slate-400">LLM에 전달된 전문</span>
           </div>
+          <pre id="rSystemPrompt" class="p-4 text-xs font-mono leading-relaxed text-emerald-400 bg-slate-900 border border-slate-800 rounded-xl max-h-72 overflow-y-auto whitespace-pre-wrap break-all"></pre>
+        </div>
+
+        <!-- User Message -->
+        <div>
+          <div class="flex items-baseline gap-2 mb-2">
+            <span class="text-xs font-bold uppercase tracking-wider text-sky-500">User Message</span>
+            <span class="text-xs text-slate-400">LLM에 전달된 전문</span>
+          </div>
+          <pre id="rUserMessage" class="p-4 text-xs font-mono leading-relaxed text-sky-400 bg-slate-900 border border-slate-800 rounded-xl max-h-48 overflow-y-auto whitespace-pre-wrap break-all"></pre>
+        </div>
+
+        <!-- LLM Result -->
+        <div id="llmResultSection" class="hidden">
+          <div class="flex items-baseline gap-2 mb-2">
+            <span class="text-xs font-bold uppercase tracking-wider text-amber-500">LLM 결과</span>
+          </div>
+          <pre id="rLlmResult" class="p-4 text-xs font-mono leading-relaxed text-amber-400 bg-slate-900 border border-slate-800 rounded-xl max-h-72 overflow-y-auto whitespace-pre-wrap break-all"></pre>
         </div>
       </div>
     </div>
+  </section>
+</main>
 
+<!-- Toast -->
+<div id="toastBox" class="fixed bottom-4 right-4 z-50 space-y-2"></div>
+
+<!-- Hidden data stores -->
+<div style="display:none">
+  <div id="pstore-meta">
+    <div th:each="p : ${personas}"
+         th:attr="data-id=${p.personaId}, data-nm=${p.personaNm}, data-emoji=${p.emoji}, data-grok=${p.useGrok}, data-order=${p.displayOrder}, data-useyn=${p.useYn}"></div>
+  </div>
+  <div id="pstore-descs">
+    <textarea th:each="p : ${personas}" th:id="'pdesc-' + ${p.personaId}" th:text="${p.personaDesc}"></textarea>
+  </div>
+  <div id="tstore-meta">
+    <div th:each="t : ${templates}"
+         th:attr="data-id=${t.templateId}, data-nm=${t.templateNm}, data-useyn=${t.useYn}"></div>
+  </div>
+  <div id="tstore-contents">
+    <textarea th:each="t : ${templates}" th:id="'tcontent-' + ${t.templateId}" th:text="${t.content}"></textarea>
   </div>
 </div>
 
-<div id="toastBox"></div>
-
-<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 <script>
 const $ = id => document.getElementById(id);
-let selectedPersonaId = null;
-let debounceTimer = null;
 
-function toast(msg, type='success') {
-  const el = document.createElement('div');
-  el.className = `toast align-items-center text-white bg-${type === 'success' ? 'success' : 'danger'} border-0 show mb-2`;
-  el.setAttribute('role','alert');
-  el.innerHTML = `<div class="d-flex"><div class="toast-body">${msg}</div>
-    <button type="button" class="btn-close btn-close-white ms-auto me-2" onclick="this.parentElement.parentElement.remove()"></button></div>`;
-  $('toastBox').appendChild(el);
-  setTimeout(() => el.remove(), 3000);
+// ── Theme ──────────────────────────────────────────────────────
+function initTheme() {
+  const dark = document.documentElement.classList.contains('dark');
+  $('themeIcon').textContent = dark ? '☀️' : '🌙';
+}
+function toggleTheme() {
+  const dark = document.documentElement.classList.toggle('dark');
+  localStorage.setItem('adminTheme', dark ? 'dark' : 'light');
+  $('themeIcon').textContent = dark ? '☀️' : '🌙';
 }
 
-// ─── 페르소나 사이드바 ───────────────────────────────────────────
-function selectPersona(id) {
-  document.querySelectorAll('.persona-chip').forEach(el => el.classList.remove('active'));
-  const chip = $('pchip-' + id);
-  if (chip) chip.classList.add('active');
-  selectedPersonaId = id;
-  const diary = $('testDiaryContent').value.trim();
-  if (diary) previewPrompt();
+// ── Data stores ────────────────────────────────────────────────
+const PMETA = {};
+const TMETA = {};
+function loadStores() {
+  document.querySelectorAll('#pstore-meta > div[data-id]').forEach(el => {
+    PMETA[el.dataset.id] = { nm: el.dataset.nm, emoji: el.dataset.emoji, grok: el.dataset.grok, order: el.dataset.order, useyn: el.dataset.useyn };
+  });
+  document.querySelectorAll('#tstore-meta > div[data-id]').forEach(el => {
+    TMETA[el.dataset.id] = { nm: el.dataset.nm, useyn: el.dataset.useyn };
+  });
 }
 
-function scheduleDebouncedPreview() {
-  clearTimeout(debounceTimer);
-  if (!selectedPersonaId) return;
-  debounceTimer = setTimeout(() => {
-    if ($('testDiaryContent').value.trim()) previewPrompt();
-  }, 600);
+// ── Left tab ──────────────────────────────────────────────────
+function switchLeftTab(tab) {
+  const isP = tab === 'persona';
+  $('panel-persona').classList.toggle('hidden', !isP);
+  $('panel-rules').classList.toggle('hidden', isP);
+  const A = 'flex-1 py-2.5 text-sm font-semibold text-red-500 border-b-2 border-red-500 transition-colors';
+  const I = 'flex-1 py-2.5 text-sm font-medium text-slate-400 border-b-2 border-transparent hover:text-slate-600 dark:hover:text-slate-200 transition-colors';
+  $('ltab-persona').className = isP ? A : I;
+  $('ltab-rules').className   = isP ? I : A;
 }
 
-// ─── 페르소나 CRUD ──────────────────────────────────────────────
-function toggleNewPersonaForm() {
-  const f = $('newPersonaForm');
-  f.style.display = f.style.display === 'none' ? 'block' : 'none';
-  if (f.style.display === 'block') $('new-pid').focus();
+// ── Persona ────────────────────────────────────────────────────
+let currentPid = null;
+let isNew = false;
+
+function onPersonaChange(val) {
+  isNew = val === 'NEW';
+  currentPid = isNew ? null : val;
+  $('pidRow').classList.toggle('hidden', !isNew);
+  $('btnDeletePersona').classList.toggle('hidden', isNew);
+  $('btnSavePersona').textContent = isNew ? '생성' : '저장';
+
+  if (isNew) {
+    ['p-id','p-nm','p-emoji','p-desc'].forEach(id => { const el=$(id); if(el) el.value=''; });
+    $('p-grok').value = 'N'; $('p-order').value = '99'; $('p-useyn').value = 'Y';
+    $('selectedBadge').textContent = '';
+  } else {
+    const m = PMETA[val] || {};
+    $('p-nm').value    = m.nm    || '';
+    $('p-emoji').value = m.emoji || '';
+    $('p-grok').value  = m.grok  || 'N';
+    $('p-order').value = m.order || '99';
+    $('p-useyn').value = m.useyn || 'Y';
+    const descEl = $('pdesc-' + val);
+    $('p-desc').value = descEl ? descEl.value : '';
+    $('selectedBadge').textContent = m.emoji ? `${m.emoji} ${m.nm}` : val;
+    if ($('diaryContent').value.trim()) previewPrompt();
+  }
+}
+
+async function saveOrCreatePersona() {
+  if (isNew) await createPersona(); else await savePersona();
 }
 
 async function createPersona() {
-  const id = $('new-pid').value.trim().toUpperCase();
-  if (!id) { toast('페르소나 ID를 입력하세요', 'danger'); return; }
-  if (!$('new-pnm').value.trim()) { toast('이름을 입력하세요', 'danger'); return; }
-  const body = {
-    personaId:    id,
-    personaNm:    $('new-pnm').value.trim(),
-    emoji:        $('new-pemoji').value.trim() || '🤖',
-    useGrok:      $('new-pgrok').value,
-    personaDesc:  $('new-pdesc').value.trim(),
-    displayOrder: parseInt($('new-porder').value) || 99,
-    useYn:        $('new-puseyn').value
-  };
-  const r = await fetch('/admin/api/personas', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body)});
-  if (r.ok) {
-    toast('페르소나 생성 완료. 페이지를 새로고침하면 반영됩니다.');
-    toggleNewPersonaForm();
-    ['new-pid','new-pnm','new-pemoji','new-pdesc'].forEach(i => { const el=$(i); if(el) el.value=''; });
-  } else {
-    const d = await r.json().catch(() => ({}));
-    toast('생성 실패: ' + (d.message || r.status), 'danger');
-  }
+  const id = $('p-id').value.trim().toUpperCase();
+  const nm = $('p-nm').value.trim();
+  if (!id) { toast('ID를 입력하세요', 'error'); return; }
+  if (!nm) { toast('이름을 입력하세요', 'error'); return; }
+  const body = { personaId: id, personaNm: nm, emoji: $('p-emoji').value.trim()||'🤖',
+    useGrok: $('p-grok').value, personaDesc: $('p-desc').value,
+    displayOrder: parseInt($('p-order').value)||99, useYn: $('p-useyn').value };
+  const r = await fetch('/admin/api/personas', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body) });
+  if (!r.ok) { toast('생성 실패', 'error'); return; }
+  toast('페르소나 생성 완료');
+  PMETA[id] = { nm, emoji: body.emoji, grok: body.useGrok, order: body.displayOrder, useyn: body.useYn };
+  const ta = document.createElement('textarea'); ta.id = 'pdesc-' + id; ta.value = body.personaDesc;
+  $('pstore-descs').appendChild(ta);
+  const sel = $('personaSelect');
+  const opt = document.createElement('option'); opt.value = id; opt.textContent = `${body.emoji} ${nm}`;
+  sel.appendChild(opt); sel.value = id; onPersonaChange(id);
 }
 
-async function savePersona(id) {
-  const body = {
-    personaNm:    $('pnm-'+id).value,
-    emoji:        $('pemoji-'+id).value,
-    useGrok:      $('pgrok-'+id).value,
-    personaDesc:  $('pdesc-'+id).value,
-    displayOrder: parseInt($('porder-'+id).value),
-    useYn:        $('puseyn-'+id).value
-  };
-  const r = await fetch('/admin/api/personas/'+id, {method:'PUT', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body)});
-  r.ok ? toast('페르소나 저장 완료') : toast('저장 실패', 'danger');
+async function savePersona() {
+  if (!currentPid) return;
+  const body = { personaNm: $('p-nm').value, emoji: $('p-emoji').value,
+    useGrok: $('p-grok').value, personaDesc: $('p-desc').value,
+    displayOrder: parseInt($('p-order').value), useYn: $('p-useyn').value };
+  const r = await fetch('/admin/api/personas/'+currentPid, { method:'PUT', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body) });
+  if (!r.ok) { toast('저장 실패', 'error'); return; }
+  toast('저장 완료');
+  const m = PMETA[currentPid]; if (m) { m.nm = body.personaNm; m.emoji = body.emoji; m.grok = body.useGrok; }
+  const descEl = $('pdesc-'+currentPid); if (descEl) descEl.value = body.personaDesc;
+  const sel = $('personaSelect');
+  for (const o of sel.options) { if (o.value === currentPid) { o.textContent = `${body.emoji} ${body.personaNm}`; break; } }
+  $('selectedBadge').textContent = `${body.emoji} ${body.personaNm}`;
 }
 
-async function deletePersona(id) {
-  if (!confirm(`페르소나 [${id}]를 삭제하시겠습니까?`)) return;
-  const r = await fetch('/admin/api/personas/'+id, {method:'DELETE'});
-  if (r.ok) {
-    toast('삭제 완료');
-    const card = $('pcard-'+id);
-    if (card) card.remove();
-  } else { toast('삭제 실패', 'danger'); }
+async function deleteCurrentPersona() {
+  if (!currentPid || !confirm(`[${currentPid}] 삭제하시겠습니까?`)) return;
+  const r = await fetch('/admin/api/personas/'+currentPid, { method:'DELETE' });
+  if (!r.ok) { toast('삭제 실패', 'error'); return; }
+  toast('삭제 완료');
+  const sel = $('personaSelect');
+  for (let i=0; i<sel.options.length; i++) { if (sel.options[i].value === currentPid) { sel.remove(i); break; } }
+  sel.selectedIndex = sel.options.length > 1 ? 1 : 0; onPersonaChange(sel.value);
 }
 
-// ─── 템플릿 ─────────────────────────────────────────────────────
-async function saveTemplate(id) {
-  const body = { content: $('tcontent-'+id).value, useYn: $('tuseyn-'+id).value };
-  const r = await fetch('/admin/api/templates/'+id, {method:'PUT', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body)});
-  r.ok ? toast('템플릿 저장 완료') : toast('저장 실패', 'danger');
+// ── Rules ──────────────────────────────────────────────────────
+const RDESC = {
+  INJECTION_GUARD: '📌 인젝션 방어 — 시스템 프롬프트 첫 번째 블록',
+  ROLE_LOCK:       '🔒 역할 고정 — 시스템 프롬프트 두 번째 블록',
+  OUTPUT_RULE:     '📝 출력 규칙 — 시스템 프롬프트 마지막 블록',
+  USER_WRAPPER:    '💬 유저 래퍼 — {content} 자리에 일기 내용 삽입'
+};
+let currentTid = null;
+
+function switchRuleTab(id) {
+  currentTid = id;
+  const RA = 'py-1.5 text-xs rounded-lg font-semibold bg-white dark:bg-slate-700 text-slate-900 dark:text-slate-100 shadow-sm transition-colors';
+  const RI = 'py-1.5 text-xs rounded-lg font-medium text-slate-500 dark:text-slate-400 hover:bg-white dark:hover:bg-slate-700 transition-colors';
+  ['INJECTION_GUARD','ROLE_LOCK','OUTPUT_RULE','USER_WRAPPER'].forEach(tid => {
+    const btn = $('rtab-'+tid); if (btn) btn.className = tid===id ? RA : RI;
+  });
+  const el = $('tcontent-'+id); $('ruleContent').value = el ? el.value : '';
+  $('ruleDesc').textContent = RDESC[id] || id;
+  $('ruleUseYn').value = TMETA[id] ? TMETA[id].useyn : 'Y';
 }
 
-// ─── LLM 테스트 ─────────────────────────────────────────────────
+async function saveCurrentTemplate() {
+  if (!currentTid) return;
+  const content = $('ruleContent').value, useYn = $('ruleUseYn').value;
+  const r = await fetch('/admin/api/templates/'+currentTid, { method:'PUT', headers:{'Content-Type':'application/json'}, body: JSON.stringify({content, useYn}) });
+  if (!r.ok) { toast('저장 실패', 'error'); return; }
+  toast('저장 완료');
+  const el = $('tcontent-'+currentTid); if (el) el.value = content;
+  if (TMETA[currentTid]) TMETA[currentTid].useyn = useYn;
+}
+
+// ── Test ───────────────────────────────────────────────────────
+let debTimer = null;
+function scheduleDebouncedPreview() {
+  clearTimeout(debTimer);
+  if (!currentPid) return;
+  debTimer = setTimeout(() => { if ($('diaryContent').value.trim()) previewPrompt(); }, 700);
+}
+
 async function previewPrompt() {
-  const diary = $('testDiaryContent').value.trim();
-  if (!diary) { toast('일기 내용을 입력하세요', 'danger'); return; }
-  if (!selectedPersonaId) { toast('페르소나를 선택하세요', 'danger'); return; }
-  setTestLoading(true);
-  const r = await fetch('/admin/api/test/preview', {method:'POST', headers:{'Content-Type':'application/json'},
-    body: JSON.stringify({diaryContent: diary, personaId: selectedPersonaId})});
-  setTestLoading(false);
-  if (!r.ok) { toast('미리보기 실패', 'danger'); return; }
-  const d = await r.json();
-  showTestResult({systemPrompt: d.data.systemPrompt, userMessage: d.data.userMessage}, false);
+  const diary = $('diaryContent').value.trim();
+  if (!diary) { toast('일기 내용을 입력하세요', 'error'); return; }
+  if (!currentPid) { toast('페르소나를 선택하세요', 'error'); return; }
+  setState('loading');
+  const r = await fetch('/admin/api/test/preview', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({diaryContent:diary, personaId:currentPid}) });
+  if (!r.ok) { setState('placeholder'); toast('미리보기 실패', 'error'); return; }
+  const d = await r.json(); showResult(d.data, false);
 }
 
 async function runTest() {
-  const diary = $('testDiaryContent').value.trim();
-  if (!diary) { toast('일기 내용을 입력하세요', 'danger'); return; }
-  if (!selectedPersonaId) { toast('페르소나를 선택하세요', 'danger'); return; }
-  setTestLoading(true);
-  const r = await fetch('/admin/api/test/run', {method:'POST', headers:{'Content-Type':'application/json'},
-    body: JSON.stringify({diaryContent: diary, personaId: selectedPersonaId})});
-  setTestLoading(false);
-  if (!r.ok) { toast('LLM 실행 실패', 'danger'); return; }
-  const d = await r.json();
-  showTestResult(d.data, true);
-  toast('LLM 실행 완료 · 로그 저장됨');
+  const diary = $('diaryContent').value.trim();
+  if (!diary) { toast('일기 내용을 입력하세요', 'error'); return; }
+  if (!currentPid) { toast('페르소나를 선택하세요', 'error'); return; }
+  setState('loading');
+  const r = await fetch('/admin/api/test/run', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({diaryContent:diary, personaId:currentPid}) });
+  if (!r.ok) { setState('placeholder'); toast('LLM 실행 실패', 'error'); return; }
+  const d = await r.json(); showResult(d.data, true); toast('LLM 실행 완료');
 }
 
-function setTestLoading(on) {
-  $('testLoading').style.display     = on ? 'block' : 'none';
-  $('testPlaceholder').style.display = 'none';
-  if (!on) $('testResult').style.display = 'grid';
-  $('btnPreview').disabled = on;
-  $('btnRun').disabled     = on;
+function setState(s) {
+  $('resultPlaceholder').classList.toggle('hidden', s !== 'placeholder');
+  $('resultLoading').classList.toggle('hidden', s !== 'loading');
+  $('resultContent').classList.toggle('hidden', s !== 'result');
+  $('btnPreview').disabled = s === 'loading'; $('btnRun').disabled = s === 'loading';
 }
 
-function showTestResult(d, showLlm) {
-  $('testResult').style.display  = 'grid';
-  $('testStatusBar').style.display = 'flex';
-  $('testPlaceholder').style.display = 'none';
+function showResult(d, showLlm) {
+  setState('result');
   $('rSystemPrompt').textContent = d.systemPrompt || '';
   $('rUserMessage').textContent  = d.userMessage  || '';
-  const pTag = $('rProvider');
   if (d.provider) {
-    pTag.textContent  = d.provider.toUpperCase();
-    pTag.className    = 'tag text-white ' + (d.provider === 'grok' ? 'badge-grok' : 'badge-deepseek');
-  } else { pTag.textContent = ''; }
-  $('rElapsed').textContent = d.elapsedMs ? d.elapsedMs + ' ms' : '';
-  $('rLogId').textContent   = d.logId    ? 'Log #' + d.logId   : '';
-  const rs = $('resultSection');
-  if (showLlm && d.llmResult) {
-    rs.style.display = 'block';
-    $('rLlmResult').textContent = d.llmResult;
-  } else { rs.style.display = 'none'; }
-}
-
-// ─── 로그 ────────────────────────────────────────────────────────
-let currentPage = 0;
-
-async function loadLogs(page) {
-  currentPage = page;
-  const r = await fetch('/admin/api/logs?page='+page+'&size=20');
-  if (!r.ok) { toast('로그 로드 실패', 'danger'); return; }
-  const d = await r.json();
-  const pg = d.data;
-  renderLogTable(pg.content);
-  renderPagination(pg.number, pg.totalPages);
-}
-
-function renderLogTable(rows) {
-  const tb = $('logTableBody');
-  if (!rows || rows.length === 0) {
-    tb.innerHTML = '<tr><td colspan="9" class="text-center text-secondary py-4">로그 없음</td></tr>';
-    return;
+    const el = $('rProvider');
+    el.textContent = d.provider.toUpperCase();
+    el.className = `px-2 py-0.5 rounded text-xs font-bold text-white ${d.provider==='grok'?'bg-violet-600':'bg-sky-600'}`;
+    $('statusBar').classList.remove('hidden');
   }
-  tb.innerHTML = rows.map(r => `
-    <tr class="log-row" onclick="showLogDetail(${JSON.stringify(r).replace(/"/g,'&quot;')})">
-      <td class="text-secondary">#${r.logId}</td>
-      <td><span class="text-white">${r.personaId || '-'}</span></td>
-      <td style="max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(r.diaryContent||'')}</td>
-      <td style="max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#a0e0a0">${esc((r.systemPrompt||'').substring(0,60))}…</td>
-      <td style="max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#a0c0f0">${esc((r.userMessage||'').substring(0,60))}…</td>
-      <td style="max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#f0c060">${esc((r.llmResult||'').substring(0,60))}…</td>
-      <td><span class="tag text-white ${r.provider==='grok'?'badge-grok':'badge-deepseek'}">${r.provider||'-'}</span></td>
-      <td class="elapsed">${r.elapsedMs||'-'}</td>
-      <td class="text-secondary" style="font-size:.72rem;white-space:nowrap">${(r.createdAt||'').substring(0,16)}</td>
-    </tr>`).join('');
+  $('rElapsed').textContent = d.elapsedMs ? d.elapsedMs+' ms' : '';
+  $('rLogId').textContent   = d.logId     ? 'Log #'+d.logId   : '';
+  const sec = $('llmResultSection');
+  if (showLlm && d.llmResult) { $('rLlmResult').textContent = d.llmResult; sec.classList.remove('hidden'); }
+  else { sec.classList.add('hidden'); }
 }
 
-function renderPagination(cur, total) {
-  const pg = $('logPagination');
-  if (total <= 1) { pg.innerHTML = ''; return; }
-  let html = '';
-  if (cur > 0) html += `<li class="page-item"><a class="page-link bg-transparent text-secondary border-secondary" href="#" onclick="loadLogs(${cur-1})">&#8249;</a></li>`;
-  for (let i = Math.max(0,cur-2); i <= Math.min(total-1,cur+2); i++) {
-    html += `<li class="page-item ${i===cur?'active':''}"><a class="page-link ${i===cur?'bg-primary border-primary':' bg-transparent text-secondary border-secondary'}" href="#" onclick="loadLogs(${i})">${i+1}</a></li>`;
-  }
-  if (cur < total-1) html += `<li class="page-item"><a class="page-link bg-transparent text-secondary border-secondary" href="#" onclick="loadLogs(${cur+1})">&#8250;</a></li>`;
-  pg.innerHTML = html;
+// ── Toast ──────────────────────────────────────────────────────
+function toast(msg, type='success') {
+  const el = document.createElement('div');
+  el.className = `flex items-center gap-3 px-4 py-3 rounded-xl shadow-lg text-sm text-white max-w-xs ${type==='error'?'bg-red-600':'bg-emerald-600'}`;
+  el.innerHTML = `<span class="flex-1">${msg}</span><button onclick="this.parentElement.remove()" class="text-white/60 hover:text-white text-base leading-none">✕</button>`;
+  $('toastBox').appendChild(el);
+  setTimeout(() => el?.remove(), 3000);
 }
 
-function showLogDetail(r) {
-  $('mLogId').textContent      = '#' + r.logId;
-  $('mPersona').textContent    = r.personaId || '-';
-  $('mPersona').className      = 'tag bg-secondary text-white';
-  $('mProvider').textContent   = (r.provider||'-').toUpperCase();
-  $('mProvider').className     = 'tag text-white ' + (r.provider==='grok'?'badge-grok':'badge-deepseek');
-  $('mElapsed').textContent    = (r.elapsedMs||'?') + ' ms';
-  $('mDiaryContent').textContent = r.diaryContent || '';
-  $('mSystemPrompt').textContent = r.systemPrompt || '';
-  $('mUserMessage').textContent  = r.userMessage  || '';
-  $('mLlmResult').textContent    = r.llmResult    || '';
-  new bootstrap.Modal($('logModal')).show();
-}
-
-function esc(s) { return (s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
-
-document.querySelector('[href="#tab-logs"]').addEventListener('shown.bs.tab', () => loadLogs(0));
+// ── Init ───────────────────────────────────────────────────────
+document.addEventListener('DOMContentLoaded', () => {
+  initTheme(); loadStores();
+  const sel = $('personaSelect');
+  if (sel.options.length > 1) { sel.selectedIndex = 1; onPersonaChange(sel.options[1].value); }
+  else { onPersonaChange('NEW'); }
+  switchRuleTab('INJECTION_GUARD');
+});
 </script>
 </body>
 </html>
