@@ -34,7 +34,7 @@ spring:
 
 mybatis:
   mapper-locations: classpath:mapper/**/*.xml
-  type-aliases-package: com.reday
+  type-aliases-package: com.diaply
   configuration:
     map-underscore-to-camel-case: true
     log-impl: org.apache.ibatis.logging.slf4j.Slf4jImpl
@@ -58,6 +58,7 @@ aws:
   secret-key: ${AWS_SECRET_KEY:none}
   s3:
     bucket: ${AWS_S3_BUCKET:reday-bucket}
+    media-bucket: ${AWS_S3_MEDIA_BUCKET:diaply-media}
     region: ${AWS_REGION:ap-northeast-2}
 
 supabase:
@@ -91,5 +92,5 @@ springdoc:
 
 logging:
   level:
-    com.reday: DEBUG
+    com.diaply: DEBUG
     org.springframework.security: DEBUG
