@@ -11,11 +11,11 @@
     <relativePath/>
   </parent>
 
-  <groupId>com.reday</groupId>
-  <artifactId>re-day-server</artifactId>
+  <groupId>com.diaply</groupId>
+  <artifactId>diaply-server</artifactId>
   <version>0.0.1-SNAPSHOT</version>
-  <name>re-day-server</name>
-  <description>RE:Day - 하루 기록 SNS 플랫폼</description>
+  <name>diaply-server</name>
+  <description>Diaply - 하루 기록 SNS 플랫폼</description>
 
   <properties>
     <java.version>17</java.version>
@@ -105,6 +105,13 @@
     <dependency>
       <groupId>org.springframework.boot</groupId>
       <artifactId>spring-boot-starter-webflux</artifactId>
+    </dependency>
+
+    <!-- AWS SDK S3 -->
+    <dependency>
+      <groupId>software.amazon.awssdk</groupId>
+      <artifactId>s3</artifactId>
+      <version>2.25.40</version>
     </dependency>
 
     <!-- Thymeleaf (어드민 페이지) -->

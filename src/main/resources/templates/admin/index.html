@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>RE:DAY Admin</title>
+  <title>diaply Admin</title>
   <script>
     (function(){
       const s = localStorage.getItem('adminTheme');
@@ -29,7 +29,7 @@
 <!-- Header -->
 <header class="h-11 flex-shrink-0 flex items-center justify-between px-4 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800">
   <div class="flex items-center gap-2">
-    <span class="font-black text-red-500 tracking-tight">RE:DAY</span>
+    <span class="font-black text-red-500 tracking-tight">diaply</span>
     <span class="text-xs text-slate-400">Admin Console</span>
   </div>
   <div class="flex items-center gap-2">
@@ -41,7 +41,29 @@
 </header>
 
 <!-- Main -->
-<main class="flex flex-1 overflow-hidden">
+<main class="flex flex-col flex-1 overflow-hidden">
+
+  <!-- ── 메인 탭 바 ─────────────────────────────────────── -->
+  <div class="flex flex-shrink-0 border-b-2 border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-4 gap-1 pt-1">
+    <button id="mtab-prompt" onclick="switchMainTab('prompt')"
+      class="px-5 py-2 text-sm font-semibold text-red-500 border-b-2 border-red-500 -mb-[2px] transition-colors">프롬프트 관리</button>
+    <button id="mtab-ad" onclick="switchMainTab('ad')"
+      class="px-5 py-2 text-sm font-medium text-slate-400 border-b-2 border-transparent -mb-[2px] hover:text-slate-600 dark:hover:text-slate-200 transition-colors">광고 관리</button>
+  </div>
+
+  <!-- ── 광고 관리 패널 ────────────────────────────────── -->
+  <div id="panel-main-ad" class="hidden flex-1 overflow-y-auto p-6 bg-slate-50 dark:bg-slate-950">
+    <div class="max-w-lg mx-auto space-y-4">
+      <h2 class="text-base font-bold text-slate-700 dark:text-slate-200">광고 영역 노출 관리</h2>
+      <div id="adList" class="space-y-3">
+        <!-- JS로 동적 렌더링 -->
+        <div class="flex items-center justify-center py-10 text-slate-400 text-sm">불러오는 중...</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── 프롬프트 관리 (기존 Left+Right) ───────────────── -->
+  <div id="panel-main-prompt" class="flex flex-1 overflow-hidden">
 
   <!-- ── Left Panel ───────────────────────────────────────── -->
   <aside class="w-[460px] flex-shrink-0 flex flex-col bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800">
@@ -231,6 +253,7 @@
       </div>
     </div>
   </section>
+  </div><!-- /panel-main-prompt -->
 </main>
 
 <!-- Toast -->
@@ -458,6 +481,68 @@ function toast(msg, type='success') {
   el.innerHTML = `<span class="flex-1">${msg}</span><button onclick="this.parentElement.remove()" class="text-white/60 hover:text-white text-base leading-none">✕</button>`;
   $('toastBox').appendChild(el);
   setTimeout(() => el?.remove(), 3000);
+}
+
+// ── 메인 탭 ───────────────────────────────────────────────────
+function switchMainTab(tab) {
+  const isPrompt = tab === 'prompt';
+  $('panel-main-prompt').classList.toggle('hidden', !isPrompt);
+  $('panel-main-ad').classList.toggle('hidden', isPrompt);
+  const A = 'px-5 py-2 text-sm font-semibold text-red-500 border-b-2 border-red-500 -mb-[2px] transition-colors';
+  const I = 'px-5 py-2 text-sm font-medium text-slate-400 border-b-2 border-transparent -mb-[2px] hover:text-slate-600 dark:hover:text-slate-200 transition-colors';
+  $('mtab-prompt').className = isPrompt ? A : I;
+  $('mtab-ad').className     = isPrompt ? I : A;
+  if (!isPrompt) loadAdList();
+}
+
+// ── 광고 관리 ─────────────────────────────────────────────────
+const AD_LABELS = {
+  FEED_AD_ENABLED: '피드 광고 노출',
+  HOME_AD_ENABLED: '홈 광고 노출',
+};
+let adCache = [];
+
+async function loadAdList() {
+  const r = await fetch('/admin/api/ads');
+  if (!r.ok) { $('adList').innerHTML = '<p class="text-red-400 text-sm">불러오기 실패</p>'; return; }
+  const d = await r.json();
+  adCache = d.data || [];
+  renderAdList();
+}
+
+function renderAdList() {
+  if (!adCache.length) { $('adList').innerHTML = '<p class="text-slate-400 text-sm">설정 없음</p>'; return; }
+  $('adList').innerHTML = adCache.map(cfg => `
+    <div class="flex items-center justify-between bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl px-5 py-4">
+      <div>
+        <p class="text-sm font-semibold text-slate-800 dark:text-slate-100">${AD_LABELS[cfg.configKey] || cfg.configKey}</p>
+        <p class="text-xs text-slate-400 mt-0.5">${cfg.configKey}</p>
+      </div>
+      <label class="relative inline-flex items-center cursor-pointer">
+        <input type="checkbox" id="adtoggle-${cfg.configKey}"
+          ${cfg.configVal === 'Y' ? 'checked' : ''}
+          onchange="toggleAd('${cfg.configKey}', this.checked)"
+          class="sr-only peer">
+        <div class="w-11 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer dark:bg-slate-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-slate-600 peer-checked:bg-red-500"></div>
+      </label>
+    </div>`).join('');
+}
+
+async function toggleAd(key, enabled) {
+  const r = await fetch('/admin/api/ads/' + key, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ val: enabled ? 'Y' : 'N' })
+  });
+  if (!r.ok) {
+    toast('저장 실패', 'error');
+    const toggle = $('adtoggle-' + key);
+    if (toggle) toggle.checked = !enabled;
+    return;
+  }
+  const cfg = adCache.find(c => c.configKey === key);
+  if (cfg) cfg.configVal = enabled ? 'Y' : 'N';
+  toast(enabled ? '광고 노출 활성화' : '광고 노출 비활성화');
 }
 
 // ── Init ───────────────────────────────────────────────────────

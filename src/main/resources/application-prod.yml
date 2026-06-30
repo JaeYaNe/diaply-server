@@ -1,0 +1,10 @@
+springdoc:
+  swagger-ui:
+    enabled: false
+  api-docs:
+    enabled: false
+
+logging:
+  level:
+    com.diaply: INFO
+    org.springframework.security: WARN

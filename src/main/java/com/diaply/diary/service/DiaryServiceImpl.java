@@ -1,0 +1,270 @@
+package com.diaply.diary.service;
+
+import com.diaply.ai.service.AiService;
+import com.diaply.common.dto.PageResponse;
+import com.diaply.common.exception.CustomException;
+import com.diaply.common.exception.ErrorCode;
+import com.diaply.common.util.IdGenerator;
+import com.diaply.diary.dto.DiaryRequest;
+import com.diaply.diary.dto.DiaryResponse;
+import com.diaply.diary.entity.Diary;
+import com.diaply.diary.entity.DiaryTag;
+import com.diaply.diary.entity.DiaryTagId;
+import com.diaply.diary.entity.Tag;
+import com.diaply.diary.mapper.DiaryMapper;
+import com.diaply.diary.repository.DiaryRepository;
+import com.diaply.diary.repository.DiaryTagRepository;
+import com.diaply.diary.repository.TagRepository;
+import com.diaply.comment.repository.CommentRepository;
+import com.diaply.comment.repository.CommentRepository.DiaryCommentCount;
+import com.diaply.diary.repository.DiaryTagRepository.DiaryTagRecord;
+import com.diaply.file.entity.FileInfo;
+import com.diaply.file.repository.FileInfoRepository;
+import com.diaply.group.repository.GroupMemberRepository;
+import com.diaply.member.entity.Member;
+import com.diaply.member.repository.MemberRepository;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.stream.Collectors;
+
+
+
+@Service
+@RequiredArgsConstructor
+@Transactional(readOnly = true)
+public class DiaryServiceImpl implements DiaryService {
+
+  private final DiaryRepository diaryRepository;
+  private final DiaryMapper diaryMapper;
+  private final GroupMemberRepository groupMemberRepository;
+  private final AiService aiService;
+  private final TagRepository tagRepository;
+  private final DiaryTagRepository diaryTagRepository;
+  private final FileInfoRepository fileInfoRepository;
+  private final MemberRepository memberRepository;
+  private final CommentRepository commentRepository;
+
+  @Override
+  @Transactional
+  public DiaryResponse createDiary(String userId, DiaryRequest request) {
+    if (request.getGroupId() != null) {
+      if (diaryRepository.existsByUserIdAndGroupIdAndRegisterDateAndDelYn(
+          userId, request.getGroupId(), LocalDate.now(), "N")) {
+        throw new CustomException(ErrorCode.GROUP_DIARY_ALREADY_EXISTS);
+      }
+    }
+    Diary diary = Diary.builder()
+        .id(IdGenerator.generate())
+        .userId(userId)
+        .groupId(request.getGroupId())
+        .title(request.getTitle())
+        .content(request.getContent())
+        .emoji(request.getEmoji())
+        .fileGrpId(request.getFileGrpId())
+        .build();
+    Diary saved = diaryRepository.saveAndFlush(diary);
+    List<String> tags = syncTags(saved.getId(), request.getTags());
+    return DiaryResponse.from(saved, tags, loadImageUrls(saved.getFileGrpId()));
+  }
+
+  @Override
+  public DiaryResponse getDiary(String userId, String diaryId) {
+    Diary diary = findDiaryWithAccess(userId, diaryId);
+    return toResponse(diary);
+  }
+
+  @Override
+  public List<DiaryResponse> getMyDiaries(String userId) {
+    return diaryRepository.findByUserIdAndDelYnOrderByRegisterDateDesc(userId, "N").stream()
+        .map(this::toResponse)
+        .collect(Collectors.toList());
+  }
+
+  @Override
+  public PageResponse<DiaryResponse> getGroupFeed(String userId, String groupId, int page, int size) {
+    if (!groupMemberRepository.existsByIdGroupIdAndIdUserIdAndDelYn(groupId, userId, "N")) {
+      throw new CustomException(ErrorCode.GROUP_ACCESS_DENIED);
+    }
+    int offset = page * size;
+    List<Diary> diaries = diaryMapper.findGroupFeed(groupId, size, offset);
+    if (diaries.isEmpty()) return PageResponse.of(Collections.emptyList(), page, size);
+
+    List<String> diaryIds = diaries.stream().map(Diary::getId).collect(Collectors.toList());
+
+    // 멤버 배치 로딩
+    Set<String> userIds = diaries.stream().map(Diary::getUserId).collect(Collectors.toSet());
+    Map<String, Member> memberMap = memberRepository.findAllById(userIds).stream()
+        .collect(Collectors.toMap(Member::getId, m -> m));
+
+    // 프로필 이미지 배치 로딩
+    Set<String> fileIds = memberMap.values().stream()
+        .map(Member::getFileId).filter(Objects::nonNull).collect(Collectors.toSet());
+    Map<String, String> profileImageMap = fileInfoRepository.findAllById(fileIds).stream()
+        .collect(Collectors.toMap(FileInfo::getId, FileInfo::getFileNm));
+
+    // 댓글 수 배치 로딩
+    Map<String, Long> commentCountMap = commentRepository.countGroupedByDiaryIds(diaryIds).stream()
+        .collect(Collectors.toMap(DiaryCommentCount::getDiaryId, DiaryCommentCount::getCnt));
+
+    // 태그 배치 로딩
+    Map<String, List<String>> tagMap = diaryTagRepository.findTagsByDiaryIds(diaryIds).stream()
+        .collect(Collectors.groupingBy(
+            DiaryTagRecord::getDiaryId,
+            Collectors.mapping(DiaryTagRecord::getTagNm, Collectors.toList())));
+
+    // 첨부 이미지 배치 로딩
+    List<String> fileGrpIds = diaries.stream().map(Diary::getFileGrpId)
+        .filter(Objects::nonNull).distinct().collect(Collectors.toList());
+    Map<String, List<String>> imageUrlMap = fileGrpIds.isEmpty() ? Collections.emptyMap() :
+        fileInfoRepository.findAllByFileGrpIdIn(fileGrpIds).stream()
+            .collect(Collectors.groupingBy(
+                FileInfo::getFileGrpId,
+                Collectors.mapping(FileInfo::getFileNm, Collectors.toList())));
+
+    List<DiaryResponse> responses = diaries.stream().map(diary -> {
+      Member member = memberMap.get(diary.getUserId());
+      String nickNm          = member != null ? member.getNickNm() : null;
+      String profileIcon     = member != null ? member.getProfileIcon() : null;
+      String profileImageUrl = (member != null && member.getFileId() != null)
+          ? profileImageMap.get(member.getFileId()) : null;
+      long commentCount = commentCountMap.getOrDefault(diary.getId(), 0L);
+      List<String> tags = tagMap.getOrDefault(diary.getId(), Collections.emptyList());
+      List<String> imageUrls = diary.getFileGrpId() != null
+          ? imageUrlMap.getOrDefault(diary.getFileGrpId(), Collections.emptyList())
+          : Collections.emptyList();
+      return DiaryResponse.from(diary, tags, imageUrls, nickNm, profileIcon, profileImageUrl, commentCount);
+    }).collect(Collectors.toList());
+    return PageResponse.of(responses, page, size);
+  }
+
+  @Override
+  public List<DiaryResponse> getCalendar(String userId, int year, int month) {
+    LocalDate from = LocalDate.of(year, month, 1);
+    LocalDate to = from.withDayOfMonth(from.lengthOfMonth());
+    return diaryRepository
+        .findByUserIdAndRegisterDateBetweenAndDelYnOrderByRegisterDateDesc(userId, from, to, "N")
+        .stream()
+        .map(this::toResponse)
+        .collect(Collectors.toList());
+  }
+
+  @Override
+  public List<DiaryResponse> getGroupCalendar(String userId, String groupId, int year, int month) {
+    if (!groupMemberRepository.existsByIdGroupIdAndIdUserIdAndDelYn(groupId, userId, "N")) {
+      throw new CustomException(ErrorCode.GROUP_ACCESS_DENIED);
+    }
+    LocalDate from = LocalDate.of(year, month, 1);
+    LocalDate to = from.withDayOfMonth(from.lengthOfMonth());
+    return diaryRepository
+        .findByGroupIdAndRegisterDateBetweenAndDelYnOrderByRegisterDateAsc(groupId, from, to, "N")
+        .stream()
+        .map(this::toResponse)
+        .collect(Collectors.toList());
+  }
+
+  @Override
+  public boolean hasTodayGroupDiary(String userId, String groupId) {
+    return diaryRepository.existsByUserIdAndGroupIdAndRegisterDateAndDelYn(
+        userId, groupId, LocalDate.now(), "N");
+  }
+
+  @Override
+  @Transactional
+  public DiaryResponse updateDiary(String userId, String diaryId, DiaryRequest request) {
+    Diary diary = findDiaryWithAccess(userId, diaryId);
+    diary.update(request.getTitle(), request.getContent(), request.getEmoji(), request.getFileGrpId());
+    syncTags(diaryId, request.getTags());
+    return toResponse(diary);
+  }
+
+  @Override
+  @Transactional
+  public void deleteDiary(String userId, String diaryId) {
+    findDiaryWithAccess(userId, diaryId).delete();
+  }
+
+  private static final int AI_DAILY_LIMIT = 10;
+
+  @Override
+  @Transactional
+  public DiaryResponse generateAiResult(String userId, String diaryId, String personaId) {
+    long todayCount = diaryRepository.countTodayAiUsage(userId, LocalDate.now());
+    if (todayCount >= AI_DAILY_LIMIT) {
+      throw new CustomException(ErrorCode.AI_DAILY_LIMIT_EXCEEDED);
+    }
+    Diary diary = findDiaryWithAccess(userId, diaryId);
+    String result = aiService.generateReview(diary.getContent(), personaId);
+    diary.saveAiResult(result, personaId);
+    return toResponse(diary);
+  }
+
+  private DiaryResponse toResponse(Diary diary) {
+    Member member = memberRepository.findById(diary.getUserId()).orElse(null);
+    String nickNm          = member != null ? member.getNickNm() : null;
+    String profileIcon     = member != null ? member.getProfileIcon() : null;
+    String profileImageUrl = loadProfileImageUrl(member);
+    long commentCount = commentRepository.countByDiaryIdAndDelYn(diary.getId(), "N");
+    return DiaryResponse.from(
+        diary, loadTagNames(diary.getId()), loadImageUrls(diary.getFileGrpId()),
+        nickNm, profileIcon, profileImageUrl, commentCount);
+  }
+
+  private String loadProfileImageUrl(Member member) {
+    if (member == null || member.getFileId() == null) return null;
+    return fileInfoRepository.findById(member.getFileId())
+        .map(f -> f.getFileNm())
+        .orElse(null);
+  }
+
+  private Diary findDiaryWithAccess(String userId, String diaryId) {
+    Diary diary = diaryRepository.findById(diaryId)
+        .orElseThrow(() -> new CustomException(ErrorCode.DIARY_NOT_FOUND));
+    if ("Y".equals(diary.getDelYn())) throw new CustomException(ErrorCode.DIARY_NOT_FOUND);
+    if (!diary.getUserId().equals(userId)) {
+      if (diary.getGroupId() == null ||
+          !groupMemberRepository.existsByIdGroupIdAndIdUserIdAndDelYn(diary.getGroupId(), userId, "N")) {
+        throw new CustomException(ErrorCode.DIARY_ACCESS_DENIED);
+      }
+    }
+    return diary;
+  }
+
+  private List<String> loadTagNames(String diaryId) {
+    return diaryTagRepository.findTagNamesByDiaryId(diaryId);
+  }
+
+  private List<String> loadImageUrls(String fileGrpId) {
+    if (fileGrpId == null) return Collections.emptyList();
+    return fileInfoRepository.findAllByFileGrpIdOrderByRegisterDate(fileGrpId)
+        .stream().map(f -> f.getFileNm()).collect(Collectors.toList());
+  }
+
+  private List<String> syncTags(String diaryId, List<String> tagNames) {
+    diaryTagRepository.deleteByIdDiaryId(diaryId);
+    if (tagNames == null || tagNames.isEmpty()) return Collections.emptyList();
+
+    List<String> saved = new ArrayList<>();
+    for (String raw : tagNames) {
+      String name = raw.trim().replaceFirst("^#", "").toLowerCase();
+      if (name.isEmpty()) continue;
+
+      Tag tag = tagRepository.findByTagNm(name)
+          .orElseGet(() -> tagRepository.save(
+              Tag.builder().id(IdGenerator.generate()).tagNm(name).build()));
+
+      diaryTagRepository.save(
+          DiaryTag.builder().id(new DiaryTagId(diaryId, tag.getId())).build());
+      saved.add(name);
+    }
+    return saved;
+  }
+}
