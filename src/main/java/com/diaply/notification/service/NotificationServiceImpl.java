@@ -5,6 +5,7 @@ import com.diaply.common.exception.ErrorCode;
 import com.diaply.common.util.IdGenerator;
 import com.diaply.diary.entity.Diary;
 import com.diaply.diary.repository.DiaryRepository;
+import com.diaply.fcm.service.FcmService;
 import com.diaply.group.entity.GroupMember;
 import com.diaply.group.repository.GroupMemberRepository;
 import com.diaply.notification.dto.NotificationResponse;
@@ -28,6 +29,7 @@ public class NotificationServiceImpl implements NotificationService {
   private final NotificationRepository notificationRepository;
   private final GroupMemberRepository groupMemberRepository;
   private final DiaryRepository diaryRepository;
+  private final FcmService fcmService;
 
   @Override
   @Transactional(propagation = Propagation.REQUIRES_NEW)
@@ -52,13 +54,15 @@ public class NotificationServiceImpl implements NotificationService {
 
     for (GroupMember gm : members) {
       if (!gm.getUserId().equals(senderId) && !todayWriters.contains(gm.getUserId())) {
+        String content = "콕! 오늘 일기 아직 안 썼어요 ✏️";
         notificationRepository.save(Notification.builder()
             .id(IdGenerator.generate())
             .userId(gm.getUserId())
             .typeId("POKE")
             .groupId(groupId)
-            .content("콕! 오늘 일기 아직 안 썼어요 ✏️")
+            .content(content)
             .build());
+        fcmService.sendToUser(gm.getUserId(), "오늘의기록", content);
       }
     }
   }

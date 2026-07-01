@@ -2,6 +2,8 @@
 .env
 .env.example
 *.pem
+*firebase-adminsdk*.json
+src/main/resources/firebase/
 
 # 로그
 *.log
