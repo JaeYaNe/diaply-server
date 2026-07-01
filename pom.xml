@@ -114,6 +114,13 @@
       <version>2.25.40</version>
     </dependency>
 
+    <!-- Firebase Admin SDK -->
+    <dependency>
+      <groupId>com.google.firebase</groupId>
+      <artifactId>firebase-admin</artifactId>
+      <version>9.3.0</version>
+    </dependency>
+
     <!-- Thymeleaf (어드민 페이지) -->
     <dependency>
       <groupId>org.springframework.boot</groupId>
