@@ -207,6 +207,18 @@ public class DiaryServiceImpl implements DiaryService {
   @Transactional
   public DiaryResponse updateDiary(String userId, String diaryId, DiaryRequest request) {
     Diary diary = findDiaryWithAccess(userId, diaryId);
+    String newGroupId = request.getGroupId();
+    if (!Objects.equals(newGroupId, diary.getGroupId())) {
+      if (!diary.getUserId().equals(userId)) {
+        throw new CustomException(ErrorCode.DIARY_ACCESS_DENIED);
+      }
+      // 그룹별 1일 1피드 정책: 일기 작성일 기준으로 대상 그룹에 이미 일기가 있으면 이동 불가
+      if (newGroupId != null && diaryRepository.existsByUserIdAndGroupIdAndRegisterDateAndDelYn(
+          userId, newGroupId, diary.getRegisterDate(), "N")) {
+        throw new CustomException(ErrorCode.GROUP_DIARY_ALREADY_EXISTS);
+      }
+      diary.updateGroupId(newGroupId);
+    }
     diary.update(request.getTitle(), request.getContent(), request.getEmoji(), request.getFileGrpId());
     syncTags(diaryId, request.getTags());
     templateResultService.evictByDiaryId(diaryId);
@@ -252,16 +264,6 @@ public class DiaryServiceImpl implements DiaryService {
     int limit = getAiDailyLimit();
     long used = diaryRepository.countTodayAiUsage(userId, LocalDate.now());
     return new AiUsageResponse(used, limit, Math.max(0, limit - used));
-  }
-
-  @Override
-  @Transactional
-  public void updateVisibility(String diaryId, String userId, String groupId) {
-    Diary diary = diaryRepository.findById(diaryId)
-        .orElseThrow(() -> new CustomException(ErrorCode.DIARY_NOT_FOUND));
-    if ("Y".equals(diary.getDelYn())) throw new CustomException(ErrorCode.DIARY_NOT_FOUND);
-    if (!diary.getUserId().equals(userId)) throw new CustomException(ErrorCode.DIARY_ACCESS_DENIED);
-    diary.updateGroupId(groupId);
   }
 
   private DiaryResponse toResponse(Diary diary) {
