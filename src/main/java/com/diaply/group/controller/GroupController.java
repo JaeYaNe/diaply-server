@@ -2,6 +2,7 @@ package com.diaply.group.controller;
 
 import com.diaply.common.dto.ApiResponse;
 import com.diaply.group.dto.GroupMemberResponse;
+import com.diaply.group.dto.GroupPreviewResponse;
 import com.diaply.group.dto.GroupRequest;
 import com.diaply.group.dto.GroupResponse;
 import com.diaply.group.service.GroupService;
@@ -24,6 +25,12 @@ import java.util.List;
 public class GroupController {
 
   private final GroupService groupService;
+
+  @Operation(summary = "그룹 미리보기 (인증 불필요)")
+  @GetMapping("/preview")
+  public ResponseEntity<ApiResponse<GroupPreviewResponse>> preview(@RequestParam String joinCode) {
+    return ResponseEntity.ok(ApiResponse.ok(groupService.previewByCode(joinCode)));
+  }
 
   @Operation(summary = "그룹 생성")
   @PostMapping

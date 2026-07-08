@@ -5,7 +5,7 @@ import lombok.*;
 import org.springframework.data.annotation.CreatedDate;
 import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 
-import java.time.LocalDate;
+import java.time.LocalDateTime;
 
 @Entity
 @Table(
@@ -44,7 +44,7 @@ public class Notification {
 
   @CreatedDate
   @Column(name = "register_date", updatable = false)
-  private LocalDate registerDate;
+  private LocalDateTime registerDate;
 
   public void markAsRead() {
     this.readYn = "Y";

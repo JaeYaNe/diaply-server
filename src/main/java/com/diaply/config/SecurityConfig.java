@@ -46,6 +46,7 @@ public class SecurityConfig {
                 "/api/auth/**",
                 "/api/health",
                 "/api/config/**",
+                "/api/groups/preview",
                 "/swagger-ui/**",
                 "/api-docs/**",
                 "/actuator/health",
@@ -53,6 +54,7 @@ public class SecurityConfig {
                 "/WEB-INF/**",
                 "/error"
             ).permitAll()
+            .requestMatchers("/api/credit/**").denyAll()
             .anyRequest().authenticated()
         )
         .exceptionHandling(e -> e

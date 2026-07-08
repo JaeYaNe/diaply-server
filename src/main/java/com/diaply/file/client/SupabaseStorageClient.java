@@ -20,7 +20,7 @@ public class SupabaseStorageClient {
   @Value("${supabase.service-role-key}")
   private String serviceRoleKey;
 
-  @Value("${supabase.storage.bucket:reday-diary}")
+  @Value("${supabase.storage.bucket:diaply-diary}")
   private String bucket;
 
   public SupabaseStorageClient(WebClient.Builder builder) {

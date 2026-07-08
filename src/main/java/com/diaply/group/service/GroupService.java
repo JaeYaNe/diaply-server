@@ -1,6 +1,7 @@
 package com.diaply.group.service;
 
 import com.diaply.group.dto.GroupMemberResponse;
+import com.diaply.group.dto.GroupPreviewResponse;
 import com.diaply.group.dto.GroupResponse;
 import com.diaply.group.dto.GroupRequest;
 import org.springframework.web.multipart.MultipartFile;
@@ -9,6 +10,7 @@ import java.util.List;
 
 public interface GroupService {
 
+  GroupPreviewResponse previewByCode(String joinCode);
   GroupResponse createGroup(String userId, GroupRequest request);
   GroupResponse joinGroup(String userId, String joinCode);
   GroupResponse getGroup(String userId, String groupId);

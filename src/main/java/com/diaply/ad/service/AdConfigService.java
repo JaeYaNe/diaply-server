@@ -9,4 +9,5 @@ public interface AdConfigService {
   List<AdConfig> findAll();
   void update(String key, String val);
   Map<String, Boolean> getEnabledMap();
+  String getVal(String key);
 }
