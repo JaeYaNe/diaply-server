@@ -3,6 +3,7 @@ package com.diaply.notification.entity;
 import jakarta.persistence.*;
 import lombok.*;
 
+import java.time.LocalTime;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
@@ -27,6 +28,10 @@ public class NotificationSetting {
   @Column(name = "disabled_types", length = 200, nullable = false)
   private String disabledTypes = "";
 
+  @Builder.Default
+  @Column(name = "remind_time", nullable = false)
+  private LocalTime remindTime = LocalTime.of(22, 0);
+
   public List<String> getDisabledTypeList() {
     if (disabledTypes == null || disabledTypes.isBlank()) return Collections.emptyList();
     return Arrays.asList(disabledTypes.split(","));
@@ -36,8 +41,9 @@ public class NotificationSetting {
     return allEnabled && !getDisabledTypeList().contains(typeId);
   }
 
-  public void update(boolean allEnabled, List<String> disabledTypeList) {
+  public void update(boolean allEnabled, List<String> disabledTypeList, LocalTime remindTime) {
     this.allEnabled = allEnabled;
     this.disabledTypes = disabledTypeList == null ? "" : String.join(",", disabledTypeList);
+    if (remindTime != null) this.remindTime = remindTime;
   }
 }
