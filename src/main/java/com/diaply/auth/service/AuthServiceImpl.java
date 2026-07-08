@@ -56,14 +56,23 @@ public class AuthServiceImpl implements AuthService {
     return buildTokenResponse(member);
   }
 
+  // 계정 미존재 시에도 비밀번호 대조와 동일한 연산을 수행해 응답 시간 차이를 줄인다(열거 공격 방지).
+  private static final String DUMMY_HASH =
+      "$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy";
+
   @Override
   @Transactional
   public TokenResponse login(LoginRequest request) {
     Member member = memberRepository.findByLoginIdAndDelYn(request.getLoginId(), "N")
-        .orElseThrow(() -> new CustomException(ErrorCode.MEMBER_NOT_FOUND));
+        .orElse(null);
+
+    if (member == null) {
+      passwordEncoder.matches(request.getPassword(), DUMMY_HASH);
+      throw new CustomException(ErrorCode.INVALID_CREDENTIALS);
+    }
 
     if (!passwordEncoder.matches(request.getPassword(), member.getPw())) {
-      throw new CustomException(ErrorCode.INVALID_PASSWORD);
+      throw new CustomException(ErrorCode.INVALID_CREDENTIALS);
     }
 
     return buildTokenResponse(member);
