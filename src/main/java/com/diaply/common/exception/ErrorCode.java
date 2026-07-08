@@ -18,6 +18,7 @@ public enum ErrorCode {
   EMAIL_DUPLICATE(HttpStatus.CONFLICT, "MEMBER_002", "이미 사용 중인 이메일입니다."),
   NICKNAME_DUPLICATE(HttpStatus.CONFLICT, "MEMBER_003", "이미 사용 중인 닉네임입니다."),
   INVALID_PASSWORD(HttpStatus.UNAUTHORIZED, "MEMBER_004", "비밀번호가 일치하지 않습니다."),
+  INVALID_CREDENTIALS(HttpStatus.UNAUTHORIZED, "MEMBER_005", "아이디 또는 비밀번호가 올바르지 않습니다."),
 
   // 인증
   INVALID_TOKEN(HttpStatus.UNAUTHORIZED, "AUTH_001", "유효하지 않은 토큰입니다."),
