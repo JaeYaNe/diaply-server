@@ -20,5 +20,4 @@ public interface DiaryService {
   void deleteDiary(String userId, String diaryId);
   DiaryResponse generateAiResult(String userId, String diaryId, String personaId);
   AiUsageResponse getAiUsage(String userId);
-  void updateVisibility(String diaryId, String userId, String groupId);
 }

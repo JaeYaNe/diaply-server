@@ -123,16 +123,6 @@ public class DiaryController {
     return ResponseEntity.ok(ApiResponse.ok(diaryService.getAiUsage(userDetails.getUsername())));
   }
 
-  @Operation(summary = "공개범위 변경")
-  @PatchMapping("/{diaryId}/visibility")
-  public ResponseEntity<ApiResponse<Void>> updateVisibility(
-      @PathVariable String diaryId,
-      @RequestBody Map<String, String> body,
-      @AuthenticationPrincipal UserDetails userDetails) {
-    diaryService.updateVisibility(diaryId, userDetails.getUsername(), body.get("groupId"));
-    return ResponseEntity.ok(ApiResponse.ok(null));
-  }
-
   @Operation(summary = "AI 총평 생성 (비동기)",
       description = "personaId: DB의 tb_ai_persona.persona_id 값 (OFFICIAL/HISTORICAL/BUTLER/SPICY 등). 즉시 PENDING 상태를 반환하고 백그라운드에서 생성.")
   @PostMapping("/{diaryId}/ai-result")
