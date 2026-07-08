@@ -51,6 +51,7 @@ public enum ErrorCode {
   AI_DAILY_LIMIT_EXCEEDED(HttpStatus.TOO_MANY_REQUESTS, "AI_003", "AI 총평은 하루 10회까지 사용할 수 있습니다."),
   AI_PROMPT_INJECTION(HttpStatus.BAD_REQUEST, "AI_004", "일기 내용에 허용되지 않는 표현이 포함되어 있습니다."),
   AI_PERSONA_NOT_FOUND(HttpStatus.NOT_FOUND, "AI_005", "존재하지 않는 AI 페르소나입니다."),
+  AI_DIARY_EXPIRED(HttpStatus.BAD_REQUEST, "AI_006", "작성 후 7일이 지난 일기는 AI 총평을 생성할 수 없습니다."),
 
   // 알림
   NOTIFICATION_NOT_FOUND(HttpStatus.NOT_FOUND, "NOTI_001", "존재하지 않는 알림입니다."),
@@ -59,7 +60,12 @@ public enum ErrorCode {
   // 파일
   FILE_INVALID_TYPE(HttpStatus.BAD_REQUEST, "FILE_001", "허용되지 않는 이미지 형식입니다. (jpeg/png/webp)"),
   FILE_TOO_LARGE(HttpStatus.BAD_REQUEST, "FILE_002", "파일 크기는 5MB를 초과할 수 없습니다."),
-  FILE_UPLOAD_FAILED(HttpStatus.INTERNAL_SERVER_ERROR, "FILE_003", "파일 업로드 중 오류가 발생했습니다.");
+  FILE_UPLOAD_FAILED(HttpStatus.INTERNAL_SERVER_ERROR, "FILE_003", "파일 업로드 중 오류가 발생했습니다."),
+
+  // 신고
+  REPORT_DUPLICATE(HttpStatus.CONFLICT, "REPORT_001", "이미 신고한 대상입니다."),
+  REPORT_NOT_FOUND(HttpStatus.NOT_FOUND, "REPORT_002", "신고 정보를 찾을 수 없습니다."),
+  INVALID_REASON_CODE(HttpStatus.BAD_REQUEST, "REPORT_003", "유효하지 않은 신고 사유입니다.");
 
   private final HttpStatus status;
   private final String code;

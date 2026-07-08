@@ -11,6 +11,7 @@ import com.diaply.file.entity.FileInfo;
 import com.diaply.file.repository.FileGroupRepository;
 import com.diaply.file.repository.FileInfoRepository;
 import com.diaply.group.dto.GroupMemberResponse;
+import com.diaply.group.dto.GroupPreviewResponse;
 import com.diaply.group.dto.GroupRequest;
 import com.diaply.group.dto.GroupResponse;
 import com.diaply.group.entity.Group;
@@ -55,6 +56,14 @@ public class GroupServiceImpl implements GroupService {
   private final FileInfoRepository fileInfoRepository;
   private final FileGroupRepository fileGroupRepository;
   private final SupabaseStorageClient storageClient;
+
+  @Override
+  public GroupPreviewResponse previewByCode(String joinCode) {
+    Group group = groupRepository.findByJoinCodeAndDelYn(joinCode, "N")
+        .orElseThrow(() -> new CustomException(ErrorCode.INVALID_INVITE_CODE));
+    long memberCount = groupMemberRepository.countByIdGroupIdAndDelYn(group.getId(), "N");
+    return new GroupPreviewResponse(group.getId(), group.getGroupNm(), (int) memberCount);
+  }
 
   @Override
   @Transactional

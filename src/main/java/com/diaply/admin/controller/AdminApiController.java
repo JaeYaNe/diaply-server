@@ -11,6 +11,10 @@ import com.diaply.ai.dto.AiPersonaUpdateRequest;
 import com.diaply.ai.dto.AiPromptTemplateUpdateRequest;
 import com.diaply.ai.service.AiPersonaService;
 import com.diaply.common.dto.ApiResponse;
+import com.diaply.report.dto.ReportAdminResponse;
+import com.diaply.report.dto.ReportStatusRequest;
+import com.diaply.template.dto.VisualTemplateSaveRequest;
+import com.diaply.template.service.VisualTemplateService;
 import jakarta.servlet.http.HttpSession;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
@@ -26,9 +30,10 @@ import java.util.Map;
 @RequiredArgsConstructor
 public class AdminApiController {
 
-  private final AdminService     adminService;
-  private final AiPersonaService aiPersonaService;
-  private final AdConfigService  adConfigService;
+  private final AdminService          adminService;
+  private final AiPersonaService      aiPersonaService;
+  private final AdConfigService       adConfigService;
+  private final VisualTemplateService visualTemplateService;
 
   // ─── 인증 체크 ──────────────────────────────────────────────
   private ResponseEntity<?> unauthorized() {
@@ -111,6 +116,33 @@ public class AdminApiController {
     return ResponseEntity.ok(ApiResponse.ok(null));
   }
 
+  // ─── 결과 템플릿 ─────────────────────────────────────────────
+  @GetMapping("/visual-templates")
+  public ResponseEntity<?> getVisualTemplates(HttpSession session) {
+    if (!isLoggedIn(session)) return unauthorized();
+    return ResponseEntity.ok(ApiResponse.ok(visualTemplateService.findAll()));
+  }
+
+  @PostMapping("/visual-templates")
+  public ResponseEntity<?> createVisualTemplate(@RequestBody VisualTemplateSaveRequest req, HttpSession session) {
+    if (!isLoggedIn(session)) return unauthorized();
+    return ResponseEntity.ok(ApiResponse.ok(visualTemplateService.save(req)));
+  }
+
+  @PutMapping("/visual-templates/{key}")
+  public ResponseEntity<?> updateVisualTemplate(@PathVariable String key,
+      @RequestBody VisualTemplateSaveRequest req, HttpSession session) {
+    if (!isLoggedIn(session)) return unauthorized();
+    return ResponseEntity.ok(ApiResponse.ok(visualTemplateService.update(key, req)));
+  }
+
+  @DeleteMapping("/visual-templates/{key}")
+  public ResponseEntity<?> deleteVisualTemplate(@PathVariable String key, HttpSession session) {
+    if (!isLoggedIn(session)) return unauthorized();
+    visualTemplateService.delete(key);
+    return ResponseEntity.ok(ApiResponse.ok(null));
+  }
+
   // ─── 로그 ────────────────────────────────────────────────────
   @GetMapping("/logs")
   public ResponseEntity<?> getLogs(
@@ -120,5 +152,61 @@ public class AdminApiController {
     if (!isLoggedIn(session)) return unauthorized();
     Page<AdminPromptLogEntity> logs = adminService.getLogs(PageRequest.of(page, size));
     return ResponseEntity.ok(ApiResponse.ok(logs));
+  }
+
+  // ─── 수익 통계 ───────────────────────────────────────────────
+  @GetMapping("/stats/ai")
+  public ResponseEntity<?> getAiStats(HttpSession session) {
+    if (!isLoggedIn(session)) return unauthorized();
+    return ResponseEntity.ok(ApiResponse.ok(adminService.getAiStats()));
+  }
+
+  @GetMapping("/credit/stats")
+  public ResponseEntity<?> getCreditStats(HttpSession session) {
+    if (!isLoggedIn(session)) return unauthorized();
+    return ResponseEntity.ok(ApiResponse.ok(adminService.getCreditStats()));
+  }
+
+  // ─── 대시보드 통계 ──────────────────────────────────────────
+  @GetMapping("/stats/dashboard")
+  public ResponseEntity<?> getDashboard(HttpSession session) {
+    if (!isLoggedIn(session)) return unauthorized();
+    return ResponseEntity.ok(ApiResponse.ok(adminService.getDashboardStats()));
+  }
+
+  // ─── 사용자 목록 ─────────────────────────────────────────────
+  @GetMapping("/users")
+  public ResponseEntity<?> getUsers(
+      @RequestParam(defaultValue = "0")  int page,
+      @RequestParam(defaultValue = "20") int size,
+      @RequestParam(required = false)    String q,
+      HttpSession session) {
+    if (!isLoggedIn(session)) return unauthorized();
+    var pageable = PageRequest.of(page, size);
+    var result = (q != null && !q.isBlank())
+        ? adminService.searchUsers(q, pageable)
+        : adminService.getUsers(pageable);
+    return ResponseEntity.ok(ApiResponse.ok(result));
+  }
+
+  // ─── 신고 관리 ────────────────────────────────────────────────
+  @GetMapping("/reports")
+  public ResponseEntity<ApiResponse<Page<ReportAdminResponse>>> getReports(
+      @RequestParam(defaultValue = "PENDING") String status,
+      @RequestParam(defaultValue = "0")       int page,
+      @RequestParam(defaultValue = "20")      int size,
+      HttpSession session) {
+    if (!isLoggedIn(session)) return ResponseEntity.status(401).body(ApiResponse.ok(null));
+    return ResponseEntity.ok(ApiResponse.ok(adminService.getReports(status, page, size)));
+  }
+
+  @PatchMapping("/reports/{reportId}/status")
+  public ResponseEntity<ApiResponse<Void>> resolveReport(
+      @PathVariable Long reportId,
+      @RequestBody ReportStatusRequest request,
+      HttpSession session) {
+    if (!isLoggedIn(session)) return ResponseEntity.status(401).body(ApiResponse.ok(null));
+    adminService.resolveReport(reportId);
+    return ResponseEntity.ok(ApiResponse.ok(null));
   }
 }

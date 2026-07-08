@@ -42,6 +42,9 @@ public class Diary extends BaseEntity {
   @Column(name = "ai_persona_id", length = 50)
   private String aiPersonaId;
 
+  @Column(name = "ai_status", length = 10)
+  private String aiStatus; // null=미생성, PENDING=생성중, DONE=완료, FAILED=실패
+
   @Column(name = "emoji", length = 10)
   private String emoji;
 
@@ -61,6 +64,7 @@ public class Diary extends BaseEntity {
     if (fileGrpId != null) this.fileGrpId = fileGrpId;
     this.aiResult = null;
     this.aiPersonaId = null;
+    this.aiStatus = null;
     this.updateDate = LocalDate.now();
   }
 
@@ -69,4 +73,8 @@ public class Diary extends BaseEntity {
     this.aiPersonaId = personaId;
     this.aiResultDate = LocalDate.now();
   }
+
+  public void updateAiStatus(String status) { this.aiStatus = status; }
+
+  public void updateGroupId(String groupId) { this.groupId = groupId; }
 }

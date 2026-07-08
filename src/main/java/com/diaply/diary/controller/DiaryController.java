@@ -2,6 +2,7 @@ package com.diaply.diary.controller;
 
 import com.diaply.common.dto.ApiResponse;
 import com.diaply.common.dto.PageResponse;
+import com.diaply.diary.dto.AiUsageResponse;
 import com.diaply.diary.dto.DiaryRequest;
 import com.diaply.diary.dto.DiaryResponse;
 import com.diaply.diary.service.DiaryService;
@@ -17,7 +18,9 @@ import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 @Tag(name = "일기", description = "하루 기록 CRUD + AI 총평")
 @RestController
@@ -113,8 +116,25 @@ public class DiaryController {
     return ResponseEntity.ok(ApiResponse.ok(null));
   }
 
-  @Operation(summary = "AI 총평 생성",
-      description = "personaId: DB의 tb_ai_persona.persona_id 값 (OFFICIAL/HISTORICAL/BUTLER/SPICY 등)")
+  @Operation(summary = "오늘 AI 총평 사용량")
+  @GetMapping("/ai-usage")
+  public ResponseEntity<ApiResponse<AiUsageResponse>> getAiUsage(
+      @AuthenticationPrincipal UserDetails userDetails) {
+    return ResponseEntity.ok(ApiResponse.ok(diaryService.getAiUsage(userDetails.getUsername())));
+  }
+
+  @Operation(summary = "공개범위 변경")
+  @PatchMapping("/{diaryId}/visibility")
+  public ResponseEntity<ApiResponse<Void>> updateVisibility(
+      @PathVariable String diaryId,
+      @RequestBody Map<String, String> body,
+      @AuthenticationPrincipal UserDetails userDetails) {
+    diaryService.updateVisibility(diaryId, userDetails.getUsername(), body.get("groupId"));
+    return ResponseEntity.ok(ApiResponse.ok(null));
+  }
+
+  @Operation(summary = "AI 총평 생성 (비동기)",
+      description = "personaId: DB의 tb_ai_persona.persona_id 값 (OFFICIAL/HISTORICAL/BUTLER/SPICY 등). 즉시 PENDING 상태를 반환하고 백그라운드에서 생성.")
   @PostMapping("/{diaryId}/ai-result")
   public ResponseEntity<ApiResponse<DiaryResponse>> generateAiResult(
       @AuthenticationPrincipal UserDetails userDetails,
@@ -122,5 +142,17 @@ public class DiaryController {
       @RequestParam(defaultValue = "OFFICIAL") String personaId) {
     return ResponseEntity.ok(
         ApiResponse.ok(diaryService.generateAiResult(userDetails.getUsername(), diaryId, personaId)));
+  }
+
+  @Operation(summary = "AI 총평 상태 조회", description = "status: PENDING/DONE/FAILED/null")
+  @GetMapping("/{diaryId}/ai/status")
+  public ResponseEntity<ApiResponse<Map<String, Object>>> getAiStatus(
+      @AuthenticationPrincipal UserDetails userDetails,
+      @PathVariable String diaryId) {
+    DiaryResponse diary = diaryService.getDiary(userDetails.getUsername(), diaryId);
+    Map<String, Object> data = new HashMap<>();
+    data.put("status", diary.getAiStatus());
+    data.put("aiResult", diary.getAiResult());
+    return ResponseEntity.ok(ApiResponse.ok(data));
   }
 }

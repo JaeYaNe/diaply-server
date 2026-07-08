@@ -11,6 +11,7 @@
       if (dark) document.documentElement.classList.add('dark');
     })();
   </script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
   <script src="https://cdn.tailwindcss.com"></script>
   <script>tailwind.config = { darkMode: 'class' }</script>
   <style>
@@ -45,10 +46,158 @@
 
   <!-- ── 메인 탭 바 ─────────────────────────────────────── -->
   <div class="flex flex-shrink-0 border-b-2 border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-4 gap-1 pt-1">
+    <button id="mtab-dashboard" onclick="switchMainTab('dashboard')"
+      class="px-5 py-2 text-sm font-semibold text-red-500 border-b-2 border-red-500 -mb-[2px] transition-colors">대시보드</button>
     <button id="mtab-prompt" onclick="switchMainTab('prompt')"
-      class="px-5 py-2 text-sm font-semibold text-red-500 border-b-2 border-red-500 -mb-[2px] transition-colors">프롬프트 관리</button>
+      class="px-5 py-2 text-sm font-medium text-slate-400 border-b-2 border-transparent -mb-[2px] hover:text-slate-600 dark:hover:text-slate-200 transition-colors">프롬프트 관리</button>
+    <button id="mtab-visual" onclick="switchMainTab('visual')"
+      class="px-5 py-2 text-sm font-medium text-slate-400 border-b-2 border-transparent -mb-[2px] hover:text-slate-600 dark:hover:text-slate-200 transition-colors">결과 템플릿</button>
     <button id="mtab-ad" onclick="switchMainTab('ad')"
       class="px-5 py-2 text-sm font-medium text-slate-400 border-b-2 border-transparent -mb-[2px] hover:text-slate-600 dark:hover:text-slate-200 transition-colors">광고 관리</button>
+    <button id="mtab-revenue" onclick="switchMainTab('revenue')"
+      class="px-5 py-2 text-sm font-medium text-slate-400 border-b-2 border-transparent -mb-[2px] hover:text-slate-600 dark:hover:text-slate-200 transition-colors">수익 관리</button>
+    <button id="mtab-users" onclick="switchMainTab('users')"
+      class="px-5 py-2 text-sm font-medium text-slate-400 border-b-2 border-transparent -mb-[2px] hover:text-slate-600 dark:hover:text-slate-200 transition-colors">사용자</button>
+    <button id="mtab-report" onclick="switchMainTab('report')"
+      class="px-5 py-2 text-sm font-medium text-slate-400 border-b-2 border-transparent -mb-[2px] hover:text-slate-600 dark:hover:text-slate-200 transition-colors">신고 관리</button>
+  </div>
+
+  <!-- ── 대시보드 패널 ─────────────────────────────────── -->
+  <div id="panel-main-dashboard" class="flex flex-1 overflow-y-auto p-5 bg-slate-50 dark:bg-slate-950">
+    <div class="w-full max-w-5xl mx-auto space-y-5">
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl p-4">
+          <p class="text-xs text-slate-400 mb-1">전체 사용자</p>
+          <p id="kpi-users" class="text-3xl font-black text-slate-800 dark:text-slate-100">-</p>
+        </div>
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl p-4">
+          <p class="text-xs text-slate-400 mb-1">전체 일기</p>
+          <p id="kpi-diaries" class="text-3xl font-black text-slate-800 dark:text-slate-100">-</p>
+        </div>
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl p-4">
+          <p class="text-xs text-slate-400 mb-1">오늘 작성</p>
+          <p id="kpi-today" class="text-3xl font-black text-red-500">-</p>
+        </div>
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl p-4">
+          <p class="text-xs text-slate-400 mb-1">오늘 AI 사용</p>
+          <p id="kpi-ai" class="text-3xl font-black text-violet-500">-</p>
+        </div>
+      </div>
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl p-4">
+          <p class="text-sm font-bold mb-3 text-slate-700 dark:text-slate-200">최근 30일 신규 가입</p>
+          <canvas id="chartJoin" height="160"></canvas>
+        </div>
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl p-4">
+          <p class="text-sm font-bold mb-3 text-slate-700 dark:text-slate-200">최근 30일 일기 작성</p>
+          <canvas id="chartDiary" height="160"></canvas>
+        </div>
+      </div>
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl p-4">
+          <p class="text-sm font-bold mb-3 text-slate-700 dark:text-slate-200">최근 14일 AI 사용</p>
+          <canvas id="chartAi" height="160"></canvas>
+        </div>
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl p-4">
+          <p class="text-sm font-bold mb-3 text-slate-700 dark:text-slate-200">가입 경로 분포</p>
+          <canvas id="chartSocial" height="160"></canvas>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── 결과 템플릿 관리 패널 ─────────────────────────── -->
+  <div id="panel-main-visual" class="hidden flex-1 overflow-hidden flex">
+
+    <!-- 템플릿 목록 (Left) -->
+    <aside class="w-64 flex-shrink-0 flex flex-col bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800">
+      <div class="flex items-center justify-between px-4 py-3 border-b border-slate-200 dark:border-slate-800">
+        <span class="text-sm font-bold">템플릿 목록</span>
+        <button onclick="openVisualForm(null)"
+          class="text-xs px-2 py-1 bg-red-500 text-white rounded-lg hover:bg-red-600 transition-colors">＋ 추가</button>
+      </div>
+      <div id="vtList" class="flex-1 overflow-y-auto p-2 space-y-1">
+        <th:block th:each="vt : ${visualTemplates}">
+          <button th:id="'vtbtn-' + ${vt.tmplKey}"
+            th:data-key="${vt.tmplKey}" onclick="openVisualForm(this.dataset.key)"
+            class="w-full text-left px-3 py-2.5 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors group">
+            <div class="flex items-center gap-2">
+              <span th:text="${vt.icon}" class="text-lg"></span>
+              <div class="flex-1 min-w-0">
+                <p class="text-sm font-medium truncate" th:text="${vt.tmplNm}"></p>
+                <p class="text-xs text-slate-400 truncate" th:text="${vt.tmplKey}"></p>
+              </div>
+              <span th:if="${vt.useYn == 'N'}" class="text-[10px] px-1.5 py-0.5 bg-slate-200 dark:bg-slate-700 text-slate-500 rounded">OFF</span>
+            </div>
+          </button>
+        </th:block>
+        <div id="vtListDynamic"></div>
+      </div>
+    </aside>
+
+    <!-- 편집 폼 (Right) -->
+    <section class="flex-1 flex flex-col overflow-hidden bg-slate-50 dark:bg-slate-950">
+      <div id="vtEmpty" class="flex-1 flex items-center justify-center text-slate-400 text-sm">
+        템플릿을 선택하거나 새로 추가하세요
+      </div>
+      <div id="vtForm" class="hidden flex-1 overflow-y-auto p-6">
+        <div class="max-w-2xl mx-auto space-y-4">
+
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1.5">템플릿 키 <span class="normal-case text-red-400 font-normal">(영문소문자)</span></label>
+              <input id="vt-key" placeholder="예: receipt"
+                class="w-full px-3 py-2.5 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-red-500 font-mono">
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1.5">템플릿 명</label>
+              <input id="vt-nm" placeholder="예: 영수증"
+                class="w-full px-3 py-2.5 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-red-500">
+            </div>
+          </div>
+
+          <div class="grid grid-cols-3 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1.5">아이콘</label>
+              <input id="vt-icon" placeholder="🧾"
+                class="w-full px-3 py-2.5 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-red-500 text-center">
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1.5">AI 모델</label>
+              <select id="vt-model"
+                class="w-full px-3 py-2.5 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-red-500">
+                <option value="deepseek-chat">DeepSeek</option>
+                <option value="grok-3">Grok (xAI)</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1.5">사용여부</label>
+              <select id="vt-useyn"
+                class="w-full px-3 py-2.5 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-red-500">
+                <option value="Y">사용</option>
+                <option value="N">미사용</option>
+              </select>
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1.5">
+              AI 청킹 프롬프트
+              <span class="normal-case font-normal text-slate-400 ml-1">({content} 자리에 일기 내용 삽입)</span>
+            </label>
+            <textarea id="vt-prompt" rows="16" placeholder="프롬프트를 입력하세요... {content} 위치에 일기 내용이 삽입됩니다."
+              class="w-full px-3 py-2.5 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-red-500 font-mono leading-relaxed"></textarea>
+          </div>
+
+          <div class="flex gap-2 pb-2">
+            <button id="vt-save-btn" onclick="saveVisualTemplate()"
+              class="flex-1 py-2.5 text-sm font-semibold bg-red-500 hover:bg-red-600 text-white rounded-lg transition-colors">저장</button>
+            <button id="vt-delete-btn" onclick="deleteVisualTemplate()"
+              class="px-4 py-2.5 text-sm border border-slate-200 dark:border-slate-700 text-slate-500 hover:text-red-500 hover:border-red-300 rounded-lg transition-colors">삭제</button>
+          </div>
+        </div>
+      </div>
+    </section>
   </div>
 
   <!-- ── 광고 관리 패널 ────────────────────────────────── -->
@@ -62,8 +211,218 @@
     </div>
   </div>
 
+  <!-- ── 수익 관리 패널 ────────────────────────────────── -->
+  <div id="panel-main-revenue" class="hidden flex-1 overflow-y-auto p-6 bg-slate-50 dark:bg-slate-950">
+    <div class="max-w-2xl mx-auto space-y-6">
+      <h2 class="text-base font-bold">수익 관리</h2>
+
+      <!-- AI 사용 현황 -->
+      <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl p-5">
+        <h3 class="text-sm font-bold mb-4 text-slate-700 dark:text-slate-200">AI 사용 현황</h3>
+        <div class="grid grid-cols-2 gap-4 mb-4">
+          <div class="bg-slate-50 dark:bg-slate-800 rounded-lg p-3">
+            <p class="text-xs text-slate-400 mb-1">오늘 총 호출</p>
+            <p id="aiTodayTotal" class="text-2xl font-black text-slate-800 dark:text-slate-100">-</p>
+          </div>
+          <div class="bg-slate-50 dark:bg-slate-800 rounded-lg p-3">
+            <p class="text-xs text-slate-400 mb-1">1일 한도 (인당)</p>
+            <p id="aiLimit" class="text-2xl font-black text-slate-800 dark:text-slate-100">-</p>
+          </div>
+        </div>
+        <div class="mb-4">
+          <p class="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">지난 7일 추이</p>
+          <div id="aiDailyTable" class="text-sm text-slate-600 dark:text-slate-300 space-y-1"></div>
+        </div>
+        <div>
+          <p class="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">오늘 상위 사용자</p>
+          <div id="aiTopUsers" class="text-sm text-slate-600 dark:text-slate-300 space-y-1"></div>
+        </div>
+      </div>
+
+      <!-- AI 한도 설정 -->
+      <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl p-5">
+        <h3 class="text-sm font-bold mb-3 text-slate-700 dark:text-slate-200">AI 한도 설정</h3>
+        <div class="flex gap-2">
+          <input id="aiLimitInput" type="number" min="1" max="100" placeholder="10"
+            class="w-28 px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-red-500">
+          <button onclick="saveAiLimit()"
+            class="px-4 py-2 text-sm font-semibold bg-red-500 hover:bg-red-600 text-white rounded-lg transition-colors">저장</button>
+        </div>
+      </div>
+
+      <!-- 크레딧 현황 -->
+      <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl p-5">
+        <h3 class="text-sm font-bold mb-4 text-slate-700 dark:text-slate-200">크레딧 현황</h3>
+        <div class="grid grid-cols-2 gap-4">
+          <div class="bg-slate-50 dark:bg-slate-800 rounded-lg p-3">
+            <p class="text-xs text-slate-400 mb-1">전체 잔액 합계</p>
+            <p id="creditTotalBalance" class="text-2xl font-black text-slate-800 dark:text-slate-100">-</p>
+          </div>
+          <div class="bg-slate-50 dark:bg-slate-800 rounded-lg p-3">
+            <p class="text-xs text-slate-400 mb-1">최근 7일 적립</p>
+            <p id="creditRecentEarned" class="text-2xl font-black text-slate-800 dark:text-slate-100">-</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- 예상 수입 계산기 -->
+      <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl p-5">
+        <h3 class="text-sm font-bold mb-4 text-slate-700 dark:text-slate-200">예상 수입 시뮬레이터</h3>
+        <div class="grid grid-cols-2 gap-3 mb-5">
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">MAU (월간 활성 사용자)</label>
+            <input id="sim-mau" type="number" value="500" min="1" oninput="calcRevenue()"
+              class="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-red-500">
+          </div>
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">개인 구독 전환율 (%)</label>
+            <input id="sim-personal-rate" type="number" value="2" min="0" max="100" step="0.1" oninput="calcRevenue()"
+              class="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-red-500">
+          </div>
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">그룹 구독 전환율 (%)</label>
+            <input id="sim-group-rate" type="number" value="1" min="0" max="100" step="0.1" oninput="calcRevenue()"
+              class="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-red-500">
+          </div>
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">개인 구독가 (원/월)</label>
+            <input id="sim-personal-price" type="number" value="3900" min="0" oninput="calcRevenue()"
+              class="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-red-500">
+          </div>
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">그룹 구독가 (원/월)</label>
+            <input id="sim-group-price" type="number" value="6900" min="0" oninput="calcRevenue()"
+              class="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-red-500">
+          </div>
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">광고 RPM (원, DAU×3PV 기준)</label>
+            <input id="sim-rpm" type="number" value="2000" min="0" oninput="calcRevenue()"
+              class="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-red-500">
+          </div>
+        </div>
+        <div class="overflow-x-auto mb-5">
+          <table class="w-full text-sm border-collapse">
+            <thead>
+              <tr class="bg-slate-50 dark:bg-slate-800">
+                <th class="text-left px-3 py-2 text-xs font-semibold text-slate-500 uppercase border border-slate-200 dark:border-slate-700">항목</th>
+                <th class="text-right px-3 py-2 text-xs font-semibold text-slate-500 uppercase border border-slate-200 dark:border-slate-700">1개월</th>
+                <th class="text-right px-3 py-2 text-xs font-semibold text-slate-500 uppercase border border-slate-200 dark:border-slate-700">1년</th>
+              </tr>
+            </thead>
+            <tbody id="revenueTableBody"></tbody>
+          </table>
+        </div>
+        <p class="text-xs font-bold text-slate-500 mb-3">시나리오별 연간 예상 수입</p>
+        <div class="overflow-x-auto">
+          <table class="w-full text-sm border-collapse">
+            <thead>
+              <tr class="bg-slate-50 dark:bg-slate-800">
+                <th class="text-left px-3 py-2 text-xs font-semibold text-slate-500 uppercase border border-slate-200 dark:border-slate-700">시나리오</th>
+                <th class="text-right px-3 py-2 text-xs font-semibold text-slate-500 uppercase border border-slate-200 dark:border-slate-700">MAU</th>
+                <th class="text-right px-3 py-2 text-xs font-semibold text-slate-500 uppercase border border-slate-200 dark:border-slate-700">전환율</th>
+                <th class="text-right px-3 py-2 text-xs font-semibold text-slate-500 uppercase border border-slate-200 dark:border-slate-700">월 수입</th>
+                <th class="text-right px-3 py-2 text-xs font-semibold text-slate-500 uppercase border border-slate-200 dark:border-slate-700">연 수입</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td class="px-3 py-2 border border-slate-200 dark:border-slate-700 font-medium text-slate-500">보수적</td>
+                <td class="px-3 py-2 border border-slate-200 dark:border-slate-700 text-right">500</td>
+                <td class="px-3 py-2 border border-slate-200 dark:border-slate-700 text-right">1%</td>
+                <td id="sc-con-m" class="px-3 py-2 border border-slate-200 dark:border-slate-700 text-right font-mono">-</td>
+                <td id="sc-con-y" class="px-3 py-2 border border-slate-200 dark:border-slate-700 text-right font-mono text-slate-600">-</td>
+              </tr>
+              <tr class="bg-blue-50 dark:bg-blue-900/20">
+                <td class="px-3 py-2 border border-slate-200 dark:border-slate-700 font-bold text-blue-600 dark:text-blue-400">기준</td>
+                <td class="px-3 py-2 border border-slate-200 dark:border-slate-700 text-right">5,000</td>
+                <td class="px-3 py-2 border border-slate-200 dark:border-slate-700 text-right">2%</td>
+                <td id="sc-base-m" class="px-3 py-2 border border-slate-200 dark:border-slate-700 text-right font-mono font-bold">-</td>
+                <td id="sc-base-y" class="px-3 py-2 border border-slate-200 dark:border-slate-700 text-right font-mono font-bold text-blue-600 dark:text-blue-400">-</td>
+              </tr>
+              <tr class="bg-green-50 dark:bg-green-900/20">
+                <td class="px-3 py-2 border border-slate-200 dark:border-slate-700 font-bold text-green-600 dark:text-green-400">낙관</td>
+                <td class="px-3 py-2 border border-slate-200 dark:border-slate-700 text-right">20,000</td>
+                <td class="px-3 py-2 border border-slate-200 dark:border-slate-700 text-right">3%</td>
+                <td id="sc-opt-m" class="px-3 py-2 border border-slate-200 dark:border-slate-700 text-right font-mono font-bold">-</td>
+                <td id="sc-opt-y" class="px-3 py-2 border border-slate-200 dark:border-slate-700 text-right font-mono font-bold text-green-600 dark:text-green-400">-</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── 사용자 관리 패널 ──────────────────────────────── -->
+  <div id="panel-main-users" class="hidden flex flex-1 flex-col overflow-hidden bg-slate-50 dark:bg-slate-950">
+    <div class="flex-shrink-0 p-4 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 flex gap-2">
+      <input id="userSearchInput" type="text" placeholder="닉네임 또는 아이디 검색..."
+        class="flex-1 px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-red-500"
+        onkeydown="if(event.key==='Enter') doUserSearch()">
+      <button onclick="doUserSearch()"
+        class="px-4 py-2 text-sm font-semibold bg-red-500 hover:bg-red-600 text-white rounded-lg transition-colors">검색</button>
+      <button onclick="resetUserSearch()"
+        class="px-4 py-2 text-sm border border-slate-200 dark:border-slate-700 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-colors">전체</button>
+    </div>
+    <div class="flex-1 overflow-y-auto p-4">
+      <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl overflow-hidden">
+        <table class="w-full text-sm">
+          <thead>
+            <tr class="bg-slate-50 dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700">
+              <th class="text-left px-4 py-2.5 text-xs font-semibold text-slate-500 uppercase">닉네임</th>
+              <th class="text-left px-4 py-2.5 text-xs font-semibold text-slate-500 uppercase">아이디</th>
+              <th class="text-left px-4 py-2.5 text-xs font-semibold text-slate-500 uppercase">가입경로</th>
+              <th class="text-left px-4 py-2.5 text-xs font-semibold text-slate-500 uppercase">가입일</th>
+            </tr>
+          </thead>
+          <tbody id="usersBody">
+            <tr><td colspan="4" class="px-4 py-8 text-center text-slate-400">탭을 열면 불러옵니다</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div id="usersPagination" class="flex justify-center gap-2 mt-4"></div>
+    </div>
+  </div>
+
+  <!-- ── 신고 관리 ─────────────────────────────────────── -->
+  <div id="panel-main-report" class="hidden flex flex-1 flex-col overflow-hidden bg-slate-50 dark:bg-slate-950">
+    <div class="flex-shrink-0 p-4 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 flex gap-2 items-center">
+      <select id="reportStatusFilter" onchange="loadReports(0)"
+        class="px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-red-500">
+        <option value="PENDING">미처리</option>
+        <option value="RESOLVED">처리완료</option>
+        <option value="ALL">전체</option>
+      </select>
+      <button onclick="loadReports(0)"
+        class="px-4 py-2 text-sm font-semibold bg-red-500 hover:bg-red-600 text-white rounded-lg transition-colors">조회</button>
+    </div>
+    <div class="flex-1 overflow-y-auto p-4">
+      <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl overflow-hidden">
+        <table class="w-full text-sm">
+          <thead>
+            <tr class="bg-slate-50 dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700">
+              <th class="text-left px-4 py-2.5 text-xs font-semibold text-slate-500 uppercase">ID</th>
+              <th class="text-left px-4 py-2.5 text-xs font-semibold text-slate-500 uppercase">대상타입</th>
+              <th class="text-left px-4 py-2.5 text-xs font-semibold text-slate-500 uppercase">대상ID</th>
+              <th class="text-left px-4 py-2.5 text-xs font-semibold text-slate-500 uppercase">사유</th>
+              <th class="text-left px-4 py-2.5 text-xs font-semibold text-slate-500 uppercase">작성자</th>
+              <th class="text-left px-4 py-2.5 text-xs font-semibold text-slate-500 uppercase">신고자</th>
+              <th class="text-left px-4 py-2.5 text-xs font-semibold text-slate-500 uppercase">일시</th>
+              <th class="text-left px-4 py-2.5 text-xs font-semibold text-slate-500 uppercase">상태</th>
+              <th class="text-left px-4 py-2.5 text-xs font-semibold text-slate-500 uppercase">처리</th>
+            </tr>
+          </thead>
+          <tbody id="reportBody">
+            <tr><td colspan="8" class="px-4 py-8 text-center text-slate-400">탭을 열면 불러옵니다</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div id="reportPagination" class="flex justify-center gap-2 mt-4"></div>
+    </div>
+  </div>
+
   <!-- ── 프롬프트 관리 (기존 Left+Right) ───────────────── -->
-  <div id="panel-main-prompt" class="flex flex-1 overflow-hidden">
+  <div id="panel-main-prompt" class="hidden flex flex-1 overflow-hidden">
 
   <!-- ── Left Panel ───────────────────────────────────────── -->
   <aside class="w-[460px] flex-shrink-0 flex flex-col bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800">
@@ -485,14 +844,320 @@ function toast(msg, type='success') {
 
 // ── 메인 탭 ───────────────────────────────────────────────────
 function switchMainTab(tab) {
-  const isPrompt = tab === 'prompt';
-  $('panel-main-prompt').classList.toggle('hidden', !isPrompt);
-  $('panel-main-ad').classList.toggle('hidden', isPrompt);
   const A = 'px-5 py-2 text-sm font-semibold text-red-500 border-b-2 border-red-500 -mb-[2px] transition-colors';
   const I = 'px-5 py-2 text-sm font-medium text-slate-400 border-b-2 border-transparent -mb-[2px] hover:text-slate-600 dark:hover:text-slate-200 transition-colors';
-  $('mtab-prompt').className = isPrompt ? A : I;
-  $('mtab-ad').className     = isPrompt ? I : A;
-  if (!isPrompt) loadAdList();
+  ['dashboard','prompt','visual','ad','revenue','users','report'].forEach(t => {
+    const panel = $('panel-main-' + t); if (panel) panel.classList.toggle('hidden', t !== tab);
+    const btn   = $('mtab-' + t);      if (btn)   btn.className = t === tab ? A : I;
+  });
+  if (tab === 'ad')        loadAdList();
+  if (tab === 'revenue')   loadRevenueStats();
+  if (tab === 'dashboard') loadDashboard();
+  if (tab === 'users')     loadUsers(0);
+  if (tab === 'report')    loadReports(0);
+}
+
+async function loadRevenueStats() {
+  const r = await fetch('/admin/api/stats/ai');
+  if (r.ok) {
+    const d = (await r.json()).data;
+    $('aiTodayTotal').textContent = d.todayTotal;
+    $('aiLimit').textContent = d.aiLimit;
+    $('aiDailyTable').innerHTML = (d.last7days || []).map(x =>
+      `<div class="flex justify-between"><span>${x.date}</span><span class="font-mono">${x.count}회</span></div>`
+    ).join('') || '<p class="text-slate-400">데이터 없음</p>';
+    $('aiTopUsers').innerHTML = (d.topUsers || []).map((x, i) =>
+      `<div class="flex justify-between"><span>${i+1}. ${x.userId.substring(0,8)}...</span><span class="font-mono">${x.count}회</span></div>`
+    ).join('') || '<p class="text-slate-400">데이터 없음</p>';
+    $('aiLimitInput').value = d.aiLimit;
+  }
+  const rc = await fetch('/admin/api/credit/stats');
+  if (rc.ok) {
+    const dc = (await rc.json()).data;
+    $('creditTotalBalance').textContent = dc.totalBalance ?? '-';
+    $('creditRecentEarned').textContent = dc.recentEarned ?? '-';
+  }
+}
+
+async function saveAiLimit() {
+  const val = $('aiLimitInput').value;
+  if (!val || isNaN(val) || val < 1) { toast('올바른 숫자를 입력하세요', 'error'); return; }
+  const r = await fetch('/admin/api/ads/AI_DAILY_LIMIT', {
+    method: 'PUT', headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({ val: String(val) })
+  });
+  if (!r.ok) { toast('저장 실패', 'error'); return; }
+  toast('AI 한도 저장 완료');
+  $('aiLimit').textContent = val;
+}
+
+// ── 대시보드 ───────────────────────────────────────────────────
+let dashCharts = {};
+
+function destroyChart(id) {
+  if (dashCharts[id]) { dashCharts[id].destroy(); delete dashCharts[id]; }
+}
+
+function makeLineChart(canvasId, labels, data, color) {
+  destroyChart(canvasId);
+  const isDark = document.documentElement.classList.contains('dark');
+  const grid = isDark ? 'rgba(255,255,255,0.07)' : 'rgba(0,0,0,0.07)';
+  const tick  = isDark ? '#94a3b8' : '#64748b';
+  dashCharts[canvasId] = new Chart($(canvasId), {
+    type: 'line',
+    data: { labels, datasets: [{ data, borderColor: color, backgroundColor: color + '22', borderWidth: 2, fill: true, tension: 0.4, pointRadius: 2 }] },
+    options: {
+      responsive: true, plugins: { legend: { display: false } },
+      scales: {
+        x: { ticks: { color: tick, maxTicksLimit: 8, font: { size: 10 } }, grid: { color: grid } },
+        y: { ticks: { color: tick, font: { size: 10 } }, grid: { color: grid }, beginAtZero: true }
+      }
+    }
+  });
+}
+
+function makeDoughnutChart(canvasId, labels, data) {
+  destroyChart(canvasId);
+  dashCharts[canvasId] = new Chart($(canvasId), {
+    type: 'doughnut',
+    data: { labels, datasets: [{ data, backgroundColor: ['#ef4444','#3b82f6','#10b981','#f59e0b'], borderWidth: 0 }] },
+    options: { responsive: true, plugins: { legend: { position: 'bottom', labels: { font: { size: 11 }, padding: 12 } } } }
+  });
+}
+
+async function loadDashboard() {
+  const r = await fetch('/admin/api/stats/dashboard');
+  if (!r.ok) { toast('대시보드 불러오기 실패', 'error'); return; }
+  const d = (await r.json()).data;
+
+  $('kpi-users').textContent   = (d.totalUsers   || 0).toLocaleString();
+  $('kpi-diaries').textContent = (d.totalDiaries || 0).toLocaleString();
+  $('kpi-today').textContent   = (d.diariesToday || 0).toLocaleString();
+  $('kpi-ai').textContent      = (d.aiUsageToday || 0).toLocaleString();
+
+  function fillDates(raw, days) {
+    const map = {};
+    (raw || []).forEach(x => { map[x.date] = x.count; });
+    const labels = [], values = [];
+    for (let i = days - 1; i >= 0; i--) {
+      const dt = new Date(); dt.setDate(dt.getDate() - i);
+      const key = dt.toISOString().split('T')[0];
+      labels.push(key.slice(5));
+      values.push(map[key] || 0);
+    }
+    return { labels, values };
+  }
+
+  const join  = fillDates(d.userJoinTrend,   30);
+  const diary = fillDates(d.diaryWriteTrend, 30);
+  const ai    = fillDates(d.aiUsageTrend,    14);
+
+  makeLineChart('chartJoin',  join.labels,  join.values,  '#ef4444');
+  makeLineChart('chartDiary', diary.labels, diary.values, '#3b82f6');
+  makeLineChart('chartAi',    ai.labels,    ai.values,    '#8b5cf6');
+
+  const typeLabel = { N: '일반', K: '카카오', G: '구글' };
+  const tL = (d.socialTypeDistrib || []).map(x => typeLabel[x.type] || x.type);
+  const tD = (d.socialTypeDistrib || []).map(x => x.count);
+  if (tD.length) makeDoughnutChart('chartSocial', tL, tD);
+}
+
+// ── 사용자 관리 ─────────────────────────────────────────────────
+let userPage = 0, userQuery = '';
+
+async function loadUsers(page) {
+  userPage = (page == null ? 0 : page);
+  const qs = userQuery ? `&q=${encodeURIComponent(userQuery)}` : '';
+  const r = await fetch(`/admin/api/users?page=${userPage}&size=20${qs}`);
+  if (!r.ok) { toast('사용자 불러오기 실패', 'error'); return; }
+  renderUsers((await r.json()).data);
+}
+
+function doUserSearch() {
+  userQuery = $('userSearchInput').value.trim();
+  loadUsers(0);
+}
+
+function resetUserSearch() {
+  userQuery = '';
+  $('userSearchInput').value = '';
+  loadUsers(0);
+}
+
+const SVC = { N: '일반', K: '카카오', G: '구글' };
+
+function renderUsers(page) {
+  const tbody = $('usersBody');
+  if (!page || !page.content || !page.content.length) {
+    tbody.innerHTML = '<tr><td colspan="4" class="px-4 py-8 text-center text-slate-400">사용자 없음</td></tr>';
+    $('usersPagination').innerHTML = '';
+    return;
+  }
+  tbody.innerHTML = page.content.map(u => `
+    <tr class="border-b border-slate-100 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800/50">
+      <td class="px-4 py-2.5 font-medium">${u.nickNm || '-'}</td>
+      <td class="px-4 py-2.5 text-slate-500 font-mono text-xs">${u.loginId || '-'}</td>
+      <td class="px-4 py-2.5"><span class="px-2 py-0.5 rounded text-xs font-semibold ${
+        u.serviceType==='K' ? 'bg-yellow-100 text-yellow-700' :
+        u.serviceType==='G' ? 'bg-blue-100 text-blue-700' :
+        'bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-300'
+      }">${SVC[u.serviceType] || u.serviceType}</span></td>
+      <td class="px-4 py-2.5 text-slate-400 text-xs">${u.registerDate || '-'}</td>
+    </tr>`).join('');
+
+  const total = page.totalPages || 1;
+  const cur   = page.number    || 0;
+  $('usersPagination').innerHTML = Array.from({length: Math.min(total, 10)}, (_, i) =>
+    `<button onclick="loadUsers(${i})" class="w-8 h-8 text-sm rounded-lg ${i===cur
+      ? 'bg-red-500 text-white font-bold'
+      : 'border border-slate-200 dark:border-slate-700 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800'}">${i+1}</button>`
+  ).join('');
+}
+
+// ── 수익 계산기 ─────────────────────────────────────────────────
+function calcRevenue() {
+  const mau  = parseFloat($('sim-mau')?.value)            || 0;
+  const pr   = parseFloat($('sim-personal-rate')?.value)  || 0;
+  const gr   = parseFloat($('sim-group-rate')?.value)     || 0;
+  const pp   = parseFloat($('sim-personal-price')?.value) || 0;
+  const gp   = parseFloat($('sim-group-price')?.value)    || 0;
+  const rpm  = parseFloat($('sim-rpm')?.value)            || 0;
+
+  const dau  = mau * 0.3;
+  const pSub = Math.round(mau * pr / 100);
+  const gSub = Math.round(mau * gr / 100 / 3.5);
+  const adRev = Math.round(dau * 3 / 1000 * rpm * 30);
+  const pRev  = pSub * pp;
+  const gRev  = gSub * gp;
+  const total = pRev + gRev + adRev;
+
+  const fmt = n => n.toLocaleString() + '원';
+  const tBody = $('revenueTableBody');
+  if (!tBody) return;
+  tBody.innerHTML = `
+    <tr class="border-b border-slate-200 dark:border-slate-700">
+      <td class="px-3 py-2 border border-slate-200 dark:border-slate-700 text-slate-500">개인 구독 (${pSub}명)</td>
+      <td class="px-3 py-2 border border-slate-200 dark:border-slate-700 text-right font-mono">${fmt(pRev)}</td>
+      <td class="px-3 py-2 border border-slate-200 dark:border-slate-700 text-right font-mono">${fmt(pRev*12)}</td>
+    </tr>
+    <tr class="border-b border-slate-200 dark:border-slate-700">
+      <td class="px-3 py-2 border border-slate-200 dark:border-slate-700 text-slate-500">그룹 구독 (${gSub}그룹)</td>
+      <td class="px-3 py-2 border border-slate-200 dark:border-slate-700 text-right font-mono">${fmt(gRev)}</td>
+      <td class="px-3 py-2 border border-slate-200 dark:border-slate-700 text-right font-mono">${fmt(gRev*12)}</td>
+    </tr>
+    <tr class="border-b border-slate-200 dark:border-slate-700">
+      <td class="px-3 py-2 border border-slate-200 dark:border-slate-700 text-slate-500">광고 (DAU ${Math.round(dau)}명)</td>
+      <td class="px-3 py-2 border border-slate-200 dark:border-slate-700 text-right font-mono">${fmt(adRev)}</td>
+      <td class="px-3 py-2 border border-slate-200 dark:border-slate-700 text-right font-mono">${fmt(adRev*12)}</td>
+    </tr>
+    <tr class="bg-slate-50 dark:bg-slate-800 font-bold">
+      <td class="px-3 py-2 border border-slate-200 dark:border-slate-700">합계</td>
+      <td class="px-3 py-2 border border-slate-200 dark:border-slate-700 text-right font-mono text-red-500">${fmt(total)}</td>
+      <td class="px-3 py-2 border border-slate-200 dark:border-slate-700 text-right font-mono text-red-500">${fmt(total*12)}</td>
+    </tr>`;
+
+  function scenarioCalc(mauS, rateS) {
+    const dS  = mauS * 0.3;
+    const pS  = Math.round(mauS * rateS / 100) * pp;
+    const gS  = Math.round(mauS * rateS * 0.5 / 100 / 3.5) * gp;
+    const adS = Math.round(dS * 3 / 1000 * rpm * 30);
+    return pS + gS + adS;
+  }
+  const con  = scenarioCalc(500,   1);
+  const base = scenarioCalc(5000,  2);
+  const opt  = scenarioCalc(20000, 3);
+  if ($('sc-con-m'))  { $('sc-con-m').textContent  = fmt(con);   $('sc-con-y').textContent  = fmt(con*12); }
+  if ($('sc-base-m')) { $('sc-base-m').textContent = fmt(base);  $('sc-base-y').textContent = fmt(base*12); }
+  if ($('sc-opt-m'))  { $('sc-opt-m').textContent  = fmt(opt);   $('sc-opt-y').textContent  = fmt(opt*12); }
+}
+
+// ── 결과 템플릿 ────────────────────────────────────────────────
+let vtCurrentKey = null;
+let vtIsNew = false;
+
+async function openVisualForm(key) {
+  vtCurrentKey = key;
+  vtIsNew      = !key;
+  $('vtEmpty').classList.add('hidden');
+  $('vtForm').classList.remove('hidden');
+
+  document.querySelectorAll('#vtList button[id^="vtbtn-"], #vtListDynamic button').forEach(b =>
+    b.classList.remove('bg-red-50','dark:bg-red-900/20','text-red-600'));
+  if (key) {
+    const btn = $('vtbtn-' + key);
+    if (btn) btn.classList.add('bg-red-50','dark:bg-red-900/20','text-red-600');
+  }
+
+  if (vtIsNew) {
+    ['vt-key','vt-nm','vt-icon','vt-prompt'].forEach(id => { const el=$(id); if(el) el.value=''; });
+    $('vt-key').disabled = false;
+    $('vt-model').value = 'deepseek-chat';
+    $('vt-useyn').value = 'Y';
+    $('vt-delete-btn').classList.add('hidden');
+    $('vt-save-btn').textContent = '추가';
+    return;
+  }
+
+  const r = await fetch('/admin/api/visual-templates');
+  if (!r.ok) { toast('불러오기 실패', 'error'); return; }
+  const list = (await r.json()).data || [];
+  const vt = list.find(t => t.tmplKey === key);
+  if (!vt) return;
+
+  $('vt-key').value    = vt.tmplKey;
+  $('vt-nm').value     = vt.tmplNm;
+  $('vt-icon').value   = vt.icon;
+  $('vt-prompt').value = vt.aiPrompt;
+  $('vt-model').value  = vt.aiModel;
+  $('vt-useyn').value  = vt.useYn;
+  $('vt-key').disabled = true;
+  $('vt-delete-btn').classList.remove('hidden');
+  $('vt-save-btn').textContent = '저장';
+}
+
+async function saveVisualTemplate() {
+  const body = {
+    tmplKey:  $('vt-key').value.trim().toLowerCase(),
+    tmplNm:   $('vt-nm').value.trim(),
+    icon:     $('vt-icon').value.trim() || '📝',
+    aiPrompt: $('vt-prompt').value,
+    aiModel:  $('vt-model').value,
+    useYn:    $('vt-useyn').value,
+    sortOrd:  99,
+  };
+  if (!body.tmplKey || !body.tmplNm || !body.aiPrompt) {
+    toast('키, 이름, 프롬프트는 필수입니다', 'error'); return;
+  }
+  const url    = vtIsNew ? '/admin/api/visual-templates' : '/admin/api/visual-templates/' + body.tmplKey;
+  const method = vtIsNew ? 'POST' : 'PUT';
+  const r = await fetch(url, { method, headers:{'Content-Type':'application/json'}, body: JSON.stringify(body) });
+  if (!r.ok) { toast('저장 실패', 'error'); return; }
+  toast(vtIsNew ? '템플릿 추가 완료' : '저장 완료');
+
+  if (vtIsNew) {
+    const btn = document.createElement('button');
+    btn.id = 'vtbtn-' + body.tmplKey;
+    btn.className = 'w-full text-left px-3 py-2.5 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors';
+    btn.onclick = () => openVisualForm(body.tmplKey);
+    btn.innerHTML = `<div class="flex items-center gap-2"><span class="text-lg">${body.icon}</span><div class="flex-1 min-w-0"><p class="text-sm font-medium truncate">${body.tmplNm}</p><p class="text-xs text-slate-400 truncate">${body.tmplKey}</p></div></div>`;
+    $('vtListDynamic').appendChild(btn);
+    vtIsNew = false; vtCurrentKey = body.tmplKey;
+    $('vt-key').disabled = true;
+    $('vt-delete-btn').classList.remove('hidden');
+    $('vt-save-btn').textContent = '저장';
+  }
+}
+
+async function deleteVisualTemplate() {
+  if (!vtCurrentKey || !confirm(`"${vtCurrentKey}" 템플릿을 삭제합니다.\n삭제 후 복구할 수 없습니다. 계속하시겠습니까?`)) return;
+  const r = await fetch('/admin/api/visual-templates/' + vtCurrentKey, { method:'DELETE' });
+  if (!r.ok) { toast('삭제 실패', 'error'); return; }
+  toast('삭제 완료');
+  const btn = $('vtbtn-' + vtCurrentKey);
+  if (btn) btn.remove();
+  $('vtForm').classList.add('hidden');
+  $('vtEmpty').classList.remove('hidden');
+  vtCurrentKey = null;
 }
 
 // ── 광고 관리 ─────────────────────────────────────────────────
@@ -545,13 +1210,86 @@ async function toggleAd(key, enabled) {
   toast(enabled ? '광고 노출 활성화' : '광고 노출 비활성화');
 }
 
+// ── 신고 관리 ─────────────────────────────────────────────────
+let reportPage = 0;
+let reportCache = [];
+
+async function loadReports(page) {
+  reportPage = page == null ? 0 : page;
+  const status = $('reportStatusFilter').value;
+  const r = await fetch(`/admin/api/reports?status=${status}&page=${reportPage}&size=20`);
+  if (!r.ok) { toast('신고 목록 불러오기 실패', 'error'); return; }
+  renderReports((await r.json()).data);
+}
+
+function renderReports(page) {
+  const tbody = $('reportBody');
+  reportCache = (page && page.content) || [];
+  if (!page || !page.content || !page.content.length) {
+    tbody.innerHTML = '<tr><td colspan="9" class="px-4 py-8 text-center text-slate-400">신고 없음</td></tr>';
+    $('reportPagination').innerHTML = '';
+    return;
+  }
+  tbody.innerHTML = page.content.map(r => `
+    <tr class="border-b border-slate-100 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800/50">
+      <td class="px-4 py-2.5 font-mono text-xs">${r.reportId}</td>
+      <td class="px-4 py-2.5">${r.targetType}</td>
+      <td class="px-4 py-2.5 font-mono text-xs truncate max-w-[100px]">
+        ${r.targetSnapshot
+          ? `<button onclick="showReportSnapshot(${r.reportId})" class="underline decoration-dotted hover:text-red-500 transition-colors" title="신고 시점 스냅샷 보기">${r.targetId}</button>`
+          : r.targetId}
+      </td>
+      <td class="px-4 py-2.5">${r.reasonCd}</td>
+      <td class="px-4 py-2.5 text-slate-500 text-xs">${r.targetOwnerId || '-'}</td>
+      <td class="px-4 py-2.5 text-slate-500 text-xs">${r.reporterId}</td>
+      <td class="px-4 py-2.5 text-slate-400 text-xs">${(r.registerDate || '').replace('T', ' ').substring(0, 16)}</td>
+      <td class="px-4 py-2.5"><span class="px-2 py-0.5 rounded text-xs font-semibold ${
+        r.status === 'PENDING' ? 'bg-yellow-100 text-yellow-700' : 'bg-green-100 text-green-700'
+      }">${r.status}</span></td>
+      <td class="px-4 py-2.5">${r.status === 'PENDING'
+        ? `<button onclick="resolveReport(${r.reportId})" class="px-3 py-1 text-xs font-semibold bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 dark:hover:bg-slate-600 rounded-lg transition-colors">처리완료</button>`
+        : '-'
+      }</td>
+    </tr>`).join('');
+
+  const total = page.totalPages || 1;
+  const cur   = page.number    || 0;
+  $('reportPagination').innerHTML = Array.from({length: Math.min(total, 10)}, (_, i) =>
+    `<button onclick="loadReports(${i})" class="w-8 h-8 text-sm rounded-lg ${i === cur
+      ? 'bg-red-500 text-white font-bold'
+      : 'border border-slate-200 dark:border-slate-700 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800'}">${i + 1}</button>`
+  ).join('');
+}
+
+function showReportSnapshot(reportId) {
+  const r = reportCache.find(x => x.reportId === reportId);
+  if (!r || !r.targetSnapshot) { toast('스냅샷 없음', 'error'); return; }
+  let pretty = r.targetSnapshot;
+  try { pretty = JSON.stringify(JSON.parse(r.targetSnapshot), null, 2); } catch {}
+  alert(`신고 #${reportId} 시점 스냅샷\n작성자: ${r.targetOwnerId || '-'}\n\n${pretty}`);
+}
+
+async function resolveReport(reportId) {
+  if (!confirm(`신고 #${reportId}를 처리완료 처리합니다.`)) return;
+  const r = await fetch(`/admin/api/reports/${reportId}/status`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ status: 'RESOLVED' })
+  });
+  if (!r.ok) { toast('처리 실패', 'error'); return; }
+  toast('처리 완료');
+  loadReports(reportPage);
+}
+
 // ── Init ───────────────────────────────────────────────────────
 document.addEventListener('DOMContentLoaded', () => {
   initTheme(); loadStores();
   const sel = $('personaSelect');
-  if (sel.options.length > 1) { sel.selectedIndex = 1; onPersonaChange(sel.options[1].value); }
-  else { onPersonaChange('NEW'); }
+  if (sel && sel.options.length > 1) { sel.selectedIndex = 1; onPersonaChange(sel.options[1].value); }
+  else if (sel) { onPersonaChange('NEW'); }
   switchRuleTab('INJECTION_GUARD');
+  calcRevenue();
+  switchMainTab('dashboard');
 });
 </script>
 </body>

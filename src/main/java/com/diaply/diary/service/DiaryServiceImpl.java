@@ -1,10 +1,12 @@
 package com.diaply.diary.service;
 
-import com.diaply.ai.service.AiService;
+import com.diaply.ad.service.AdConfigService;
 import com.diaply.common.dto.PageResponse;
+import com.diaply.credit.service.CreditService;
 import com.diaply.common.exception.CustomException;
 import com.diaply.common.exception.ErrorCode;
 import com.diaply.common.util.IdGenerator;
+import com.diaply.diary.dto.AiUsageResponse;
 import com.diaply.diary.dto.DiaryRequest;
 import com.diaply.diary.dto.DiaryResponse;
 import com.diaply.diary.entity.Diary;
@@ -23,11 +25,15 @@ import com.diaply.file.repository.FileInfoRepository;
 import com.diaply.group.repository.GroupMemberRepository;
 import com.diaply.member.entity.Member;
 import com.diaply.member.repository.MemberRepository;
+import com.diaply.notification.service.NotificationService;
+import com.diaply.template.service.TemplateResultService;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -38,6 +44,7 @@ import java.util.stream.Collectors;
 
 
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
@@ -46,12 +53,16 @@ public class DiaryServiceImpl implements DiaryService {
   private final DiaryRepository diaryRepository;
   private final DiaryMapper diaryMapper;
   private final GroupMemberRepository groupMemberRepository;
-  private final AiService aiService;
   private final TagRepository tagRepository;
   private final DiaryTagRepository diaryTagRepository;
   private final FileInfoRepository fileInfoRepository;
   private final MemberRepository memberRepository;
   private final CommentRepository commentRepository;
+  private final NotificationService notificationService;
+  private final TemplateResultService templateResultService;
+  private final AdConfigService adConfigService;
+  private final CreditService creditService;
+  private final DiaryAiAsyncService diaryAiAsyncService;
 
   @Override
   @Transactional
@@ -73,6 +84,21 @@ public class DiaryServiceImpl implements DiaryService {
         .build();
     Diary saved = diaryRepository.saveAndFlush(diary);
     List<String> tags = syncTags(saved.getId(), request.getTags());
+
+    if (saved.getGroupId() != null) {
+      try {
+        notificationService.notifyDiary(userId, saved.getGroupId(), saved.getId());
+      } catch (Exception e) {
+        log.warn("일기 작성 알림 실패 (일기는 저장됨): {}", e.getMessage());
+      }
+    }
+
+    try {
+      creditService.earnOnWrite(userId, saved.getId());
+    } catch (Exception e) {
+      log.warn("크레딧 적립 실패 - userId={}", userId, e);
+    }
+
     return DiaryResponse.from(saved, tags, loadImageUrls(saved.getFileGrpId()));
   }
 
@@ -183,6 +209,7 @@ public class DiaryServiceImpl implements DiaryService {
     Diary diary = findDiaryWithAccess(userId, diaryId);
     diary.update(request.getTitle(), request.getContent(), request.getEmoji(), request.getFileGrpId());
     syncTags(diaryId, request.getTags());
+    templateResultService.evictByDiaryId(diaryId);
     return toResponse(diary);
   }
 
@@ -192,19 +219,49 @@ public class DiaryServiceImpl implements DiaryService {
     findDiaryWithAccess(userId, diaryId).delete();
   }
 
-  private static final int AI_DAILY_LIMIT = 10;
+  private int getAiDailyLimit() {
+    try {
+      String val = adConfigService.getVal("AI_DAILY_LIMIT");
+      if (val != null) return Integer.parseInt(val);
+    } catch (NumberFormatException e) {
+      log.warn("AI_DAILY_LIMIT 파싱 실패, 기본값 10 사용");
+    }
+    return 10;
+  }
 
   @Override
   @Transactional
   public DiaryResponse generateAiResult(String userId, String diaryId, String personaId) {
+    int limit = getAiDailyLimit();
     long todayCount = diaryRepository.countTodayAiUsage(userId, LocalDate.now());
-    if (todayCount >= AI_DAILY_LIMIT) {
+    if (todayCount >= limit) {
       throw new CustomException(ErrorCode.AI_DAILY_LIMIT_EXCEEDED);
     }
     Diary diary = findDiaryWithAccess(userId, diaryId);
-    String result = aiService.generateReview(diary.getContent(), personaId);
-    diary.saveAiResult(result, personaId);
+    if (ChronoUnit.DAYS.between(diary.getRegisterDate(), LocalDate.now()) > 7) {
+      throw new CustomException(ErrorCode.AI_DIARY_EXPIRED);
+    }
+    diary.updateAiStatus("PENDING");
+    diaryRepository.save(diary);
+    diaryAiAsyncService.generateAsync(diaryId, userId, personaId, diary.getContent());
     return toResponse(diary);
+  }
+
+  @Override
+  public AiUsageResponse getAiUsage(String userId) {
+    int limit = getAiDailyLimit();
+    long used = diaryRepository.countTodayAiUsage(userId, LocalDate.now());
+    return new AiUsageResponse(used, limit, Math.max(0, limit - used));
+  }
+
+  @Override
+  @Transactional
+  public void updateVisibility(String diaryId, String userId, String groupId) {
+    Diary diary = diaryRepository.findById(diaryId)
+        .orElseThrow(() -> new CustomException(ErrorCode.DIARY_NOT_FOUND));
+    if ("Y".equals(diary.getDelYn())) throw new CustomException(ErrorCode.DIARY_NOT_FOUND);
+    if (!diary.getUserId().equals(userId)) throw new CustomException(ErrorCode.DIARY_ACCESS_DENIED);
+    diary.updateGroupId(groupId);
   }
 
   private DiaryResponse toResponse(Diary diary) {

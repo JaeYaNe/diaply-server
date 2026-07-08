@@ -10,4 +10,7 @@ public interface AiService {
 
   /** 어드민 테스트용: LLM 호출 + provider/prompt 정보 반환 */
   Map<String, String> generateReviewWithMeta(String diaryContent, String personaId);
+
+  /** 결과 템플릿용 AI 청킹 — 일기 내용을 템플릿 타입에 맞는 JSON으로 변환 */
+  String generateTemplateChunk(String diaryContent, String tmplKey);
 }

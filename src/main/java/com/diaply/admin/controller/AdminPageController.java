@@ -3,6 +3,8 @@ package com.diaply.admin.controller;
 import com.diaply.ai.dto.AiPersonaResponse;
 import com.diaply.ai.dto.AiPromptTemplateResponse;
 import com.diaply.ai.service.AiPersonaService;
+import com.diaply.template.dto.VisualTemplateDto;
+import com.diaply.template.service.VisualTemplateService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
 import lombok.RequiredArgsConstructor;
@@ -18,18 +20,21 @@ import java.util.List;
 @RequiredArgsConstructor
 public class AdminPageController {
 
-  private final AiPersonaService aiPersonaService;
+  private final AiPersonaService     aiPersonaService;
+  private final VisualTemplateService visualTemplateService;
 
-  @Value("${admin.password:reday-admin-2026}")
+  @Value("${admin.password}")
   private String adminPassword;
 
   @GetMapping
   public String index(HttpSession session, Model model) {
     if (!isLoggedIn(session)) return "redirect:/admin/login";
-    List<AiPersonaResponse>         personas  = aiPersonaService.findAllPersonas();
-    List<AiPromptTemplateResponse>  templates = aiPersonaService.findAllTemplates();
-    model.addAttribute("personas",  personas);
-    model.addAttribute("templates", templates);
+    List<AiPersonaResponse>         personas         = aiPersonaService.findAllPersonas();
+    List<AiPromptTemplateResponse>  templates        = aiPersonaService.findAllTemplates();
+    List<VisualTemplateDto>         visualTemplates  = visualTemplateService.findAll();
+    model.addAttribute("personas",        personas);
+    model.addAttribute("templates",       templates);
+    model.addAttribute("visualTemplates", visualTemplates);
     return "admin/index";
   }
 

@@ -71,7 +71,7 @@ public class CommentServiceImpl implements CommentService {
             "COMMENT",
             null,
             diaryId,
-            "새 댓글이 달렸어요: " + truncate(request.getContent(), 50)
+            nickNm + "님이 댓글을 달았습니다. 💬"
         );
       } catch (Exception e) {
         log.warn("댓글 알림 생성 실패 (댓글은 저장됨): {}", e.getMessage());

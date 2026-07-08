@@ -4,9 +4,11 @@ import com.diaply.common.util.IdGenerator;
 import com.diaply.fcm.entity.FcmToken;
 import com.diaply.fcm.repository.FcmTokenRepository;
 import com.google.firebase.FirebaseApp;
+import com.google.firebase.messaging.BatchResponse;
 import com.google.firebase.messaging.FirebaseMessaging;
-import com.google.firebase.messaging.Message;
+import com.google.firebase.messaging.MulticastMessage;
 import com.google.firebase.messaging.Notification;
+import com.google.firebase.messaging.SendResponse;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -39,20 +41,29 @@ public class FcmService {
   public void sendToUser(String userId, String title, String body) {
     if (FirebaseApp.getApps().isEmpty()) return;
     List<FcmToken> tokens = fcmTokenRepository.findByUserId(userId);
-    for (FcmToken ft : tokens) {
-      try {
-        Message msg = Message.builder()
-            .setNotification(Notification.builder().setTitle(title).setBody(body).build())
-            .setToken(ft.getToken())
-            .build();
-        FirebaseMessaging.getInstance().send(msg);
-      } catch (Exception e) {
-        log.warn("FCM 전송 실패 (토큰: {}): {}", ft.getToken(), e.getMessage());
-        // 유효하지 않은 토큰 정리
-        if (e.getMessage() != null && e.getMessage().contains("registration-token-not-registered")) {
-          fcmTokenRepository.deleteByToken(ft.getToken());
+    if (tokens.isEmpty()) return;
+
+    List<String> tokenStrings = tokens.stream().map(FcmToken::getToken).toList();
+
+    MulticastMessage msg = MulticastMessage.builder()
+        .setNotification(Notification.builder().setTitle(title).setBody(body).build())
+        .addAllTokens(tokenStrings)
+        .build();
+    try {
+      BatchResponse response = FirebaseMessaging.getInstance().sendEachForMulticast(msg);
+      List<SendResponse> responses = response.getResponses();
+      for (int i = 0; i < responses.size(); i++) {
+        if (!responses.get(i).isSuccessful()) {
+          String errMsg = responses.get(i).getException() != null
+              ? responses.get(i).getException().getMessage() : "unknown";
+          log.warn("FCM 전송 실패 (토큰: {}): {}", tokenStrings.get(i), errMsg);
+          if (errMsg != null && errMsg.contains("registration-token-not-registered")) {
+            fcmTokenRepository.deleteByToken(tokenStrings.get(i));
+          }
         }
       }
+    } catch (Exception e) {
+      log.error("FCM 멀티캐스트 발송 오류: {}", e.getMessage());
     }
   }
 }

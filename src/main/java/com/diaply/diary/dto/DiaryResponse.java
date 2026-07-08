@@ -23,6 +23,7 @@ public class DiaryResponse {
   private String content;
   private String aiResult;
   private String aiPersonaId;
+  private String aiStatus;
   private String emoji;
   private String fileGrpId;
   private String imageUrl;
@@ -47,6 +48,7 @@ public class DiaryResponse {
         .content(diary.getContent())
         .aiResult(diary.getAiResult())
         .aiPersonaId(diary.getAiPersonaId())
+        .aiStatus(diary.getAiStatus())
         .emoji(diary.getEmoji())
         .fileGrpId(diary.getFileGrpId())
         .imageUrl(first)
