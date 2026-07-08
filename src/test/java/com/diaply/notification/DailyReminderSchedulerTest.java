@@ -14,6 +14,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.time.LocalDate;
+import java.time.LocalTime;
 import java.util.List;
 import java.util.Optional;
 
@@ -32,45 +33,68 @@ class DailyReminderSchedulerTest {
   @InjectMocks
   DailyReminderScheduler scheduler;
 
+  private Member member(String id, String loginId) {
+    return Member.builder().id(id).loginId(loginId).nickNm("테스트").build();
+  }
+
   @Test
-  void 오늘_일기_없는_사용자에게_FCM_발송() {
-    Member member = Member.builder()
-        .id("U001").loginId("test@test.com").nickNm("테스트").build();
-    given(memberRepository.findAllByDelYn("N")).willReturn(List.of(member));
+  void 설정_없는_회원은_기본_22시_버킷에_발송() {
+    given(memberRepository.findAllByDelYn("N")).willReturn(List.of(member("U001", "user1")));
+    given(notificationSettingRepository.findById("U001")).willReturn(Optional.empty());
     given(diaryRepository.existsByUserIdAndRegisterDateAndDelYn(
-        eq("test@test.com"), any(LocalDate.class), eq("N"))).willReturn(false);
-    given(notificationSettingRepository.findById("U001")).willReturn(java.util.Optional.empty());
+        eq("user1"), any(LocalDate.class), eq("N"))).willReturn(false);
 
-    scheduler.sendDailyReminder();
+    scheduler.sendReminders(LocalTime.of(22, 0));
 
-    verify(fcmService).sendToUser(eq("test@test.com"), anyString(), anyString());
+    verify(fcmService).sendToUser(eq("user1"), anyString(), anyString());
+  }
+
+  @Test
+  void 설정_없는_회원은_22시_외_버킷에서_미발송() {
+    given(memberRepository.findAllByDelYn("N")).willReturn(List.of(member("U001", "user1")));
+    given(notificationSettingRepository.findById("U001")).willReturn(Optional.empty());
+
+    scheduler.sendReminders(LocalTime.of(21, 50));
+
+    verifyNoInteractions(fcmService);
+  }
+
+  @Test
+  void 커스텀_시각_회원은_해당_버킷에만_발송() {
+    NotificationSetting setting = NotificationSetting.builder()
+        .userId("U002").remindTime(LocalTime.of(8, 30)).build();
+    given(memberRepository.findAllByDelYn("N")).willReturn(List.of(member("U002", "user2")));
+    given(notificationSettingRepository.findById("U002")).willReturn(Optional.of(setting));
+    given(diaryRepository.existsByUserIdAndRegisterDateAndDelYn(
+        eq("user2"), any(LocalDate.class), eq("N"))).willReturn(false);
+
+    scheduler.sendReminders(LocalTime.of(8, 30));
+    verify(fcmService).sendToUser(eq("user2"), anyString(), anyString());
+
+    scheduler.sendReminders(LocalTime.of(22, 0));
+    verifyNoMoreInteractions(fcmService);
   }
 
   @Test
   void 오늘_일기_있는_사용자는_건너뜀() {
-    Member member = Member.builder()
-        .id("U002").loginId("wrote@test.com").nickNm("작성자").build();
-    given(memberRepository.findAllByDelYn("N")).willReturn(List.of(member));
+    given(memberRepository.findAllByDelYn("N")).willReturn(List.of(member("U003", "wrote")));
+    given(notificationSettingRepository.findById("U003")).willReturn(Optional.empty());
     given(diaryRepository.existsByUserIdAndRegisterDateAndDelYn(
-        eq("wrote@test.com"), any(LocalDate.class), eq("N"))).willReturn(true);
+        eq("wrote"), any(LocalDate.class), eq("N"))).willReturn(true);
 
-    scheduler.sendDailyReminder();
+    scheduler.sendReminders(LocalTime.of(22, 0));
 
     verifyNoInteractions(fcmService);
   }
 
   @Test
   void REMIND_비활성_사용자는_건너뜀() {
-    Member member = Member.builder()
-        .id("U003").loginId("muted@test.com").nickNm("알림끔").build();
     NotificationSetting setting = NotificationSetting.builder()
-        .userId("U003").allEnabled(true).disabledTypes("REMIND").build();
-    given(memberRepository.findAllByDelYn("N")).willReturn(List.of(member));
-    given(diaryRepository.existsByUserIdAndRegisterDateAndDelYn(
-        eq("muted@test.com"), any(LocalDate.class), eq("N"))).willReturn(false);
-    given(notificationSettingRepository.findById("U003")).willReturn(Optional.of(setting));
+        .userId("U004").allEnabled(true).disabledTypes("REMIND").build();
+    given(memberRepository.findAllByDelYn("N")).willReturn(List.of(member("U004", "muted")));
+    given(notificationSettingRepository.findById("U004")).willReturn(Optional.of(setting));
 
-    scheduler.sendDailyReminder();
+    scheduler.sendReminders(LocalTime.of(22, 0));
 
     verifyNoInteractions(fcmService);
   }

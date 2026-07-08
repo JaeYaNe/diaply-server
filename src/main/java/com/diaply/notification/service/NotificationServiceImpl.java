@@ -168,7 +168,7 @@ public class NotificationServiceImpl implements NotificationService {
   public NotificationSettingDto updateSettings(String userId, NotificationSettingDto dto) {
     NotificationSetting setting = notificationSettingRepository.findById(userId)
         .orElseGet(() -> NotificationSetting.builder().userId(userId).build());
-    setting.update(dto.isAllEnabled(), dto.getDisabledTypes());
+    setting.update(dto.isAllEnabled(), dto.getDisabledTypes(), dto.parseRemindTime());
     return NotificationSettingDto.from(notificationSettingRepository.save(setting));
   }
 
