@@ -87,6 +87,8 @@ admin:
 
 server:
   port: ${SERVER_PORT:8080}
+  # nginx가 TLS 종료 후 X-Forwarded-Proto를 전달 → Spring이 HTTPS로 인식(HSTS 헤더 적용에 필요)
+  forward-headers-strategy: framework
 
 springdoc:
   api-docs:
