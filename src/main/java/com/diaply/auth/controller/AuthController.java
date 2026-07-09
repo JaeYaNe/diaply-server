@@ -6,11 +6,13 @@ import com.diaply.auth.dto.TokenResponse;
 import com.diaply.auth.service.AuthService;
 import com.diaply.auth.service.GoogleAuthService;
 import com.diaply.auth.service.KakaoAuthService;
+import com.diaply.auth.service.LoginAttemptService;
 import com.diaply.common.dto.ApiResponse;
 import com.diaply.common.exception.CustomException;
 import com.diaply.common.exception.ErrorCode;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
@@ -35,6 +37,7 @@ public class AuthController {
   private final AuthService authService;
   private final KakaoAuthService kakaoAuthService;
   private final GoogleAuthService googleAuthService;
+  private final LoginAttemptService loginAttemptService;
 
   @Value("${jwt.refresh-expiration-ms}")
   private long refreshExpirationMs;
@@ -66,9 +69,20 @@ public class AuthController {
 
   @Operation(summary = "로그인")
   @PostMapping("/login")
-  public ResponseEntity<ApiResponse<TokenResponse>> login(@Valid @RequestBody LoginRequest request) {
-    TokenResponse token = authService.login(request);
-    return withRefreshCookie(ApiResponse.ok(token), token);
+  public ResponseEntity<ApiResponse<TokenResponse>> login(
+      @Valid @RequestBody LoginRequest request, HttpServletRequest httpRequest) {
+    String ip = httpRequest.getRemoteAddr();
+    if (loginAttemptService.isBlocked(ip)) {
+      throw new CustomException(ErrorCode.LOGIN_ATTEMPTS_EXCEEDED);
+    }
+    try {
+      TokenResponse token = authService.login(request);
+      loginAttemptService.reset(ip);
+      return withRefreshCookie(ApiResponse.ok(token), token);
+    } catch (CustomException e) {
+      loginAttemptService.recordFailure(ip);
+      throw e;
+    }
   }
 
   @Operation(summary = "토큰 갱신", description = "refresh 토큰은 httpOnly 쿠키에서 읽고, 없으면 레거시 헤더로 fallback")
