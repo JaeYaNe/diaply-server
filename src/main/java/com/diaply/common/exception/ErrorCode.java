@@ -26,6 +26,7 @@ public enum ErrorCode {
   UNAUTHORIZED(HttpStatus.UNAUTHORIZED, "AUTH_003", "인증이 필요합니다."),
   REFRESH_TOKEN_NOT_FOUND(HttpStatus.UNAUTHORIZED, "AUTH_004", "로그인이 필요합니다."),
   REFRESH_TOKEN_EXPIRED(HttpStatus.UNAUTHORIZED, "AUTH_005", "로그인이 만료되었습니다. 다시 로그인해주세요."),
+  LOGIN_ATTEMPTS_EXCEEDED(HttpStatus.TOO_MANY_REQUESTS, "AUTH_006", "로그인 시도가 너무 많습니다. 잠시 후 다시 시도해주세요."),
 
   // 그룹
   GROUP_NOT_FOUND(HttpStatus.NOT_FOUND, "GROUP_001", "존재하지 않는 그룹입니다."),

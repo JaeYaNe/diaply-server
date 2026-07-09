@@ -3,6 +3,7 @@ package com.diaply.admin.controller;
 import com.diaply.ai.dto.AiPersonaResponse;
 import com.diaply.ai.dto.AiPromptTemplateResponse;
 import com.diaply.ai.service.AiPersonaService;
+import com.diaply.auth.service.LoginAttemptService;
 import com.diaply.template.dto.VisualTemplateDto;
 import com.diaply.template.service.VisualTemplateService;
 import jakarta.servlet.http.HttpServletRequest;
@@ -22,6 +23,7 @@ public class AdminPageController {
 
   private final AiPersonaService     aiPersonaService;
   private final VisualTemplateService visualTemplateService;
+  private final LoginAttemptService  loginAttemptService;
 
   @Value("${admin.password}")
   private String adminPassword;
@@ -47,11 +49,17 @@ public class AdminPageController {
   @PostMapping("/login")
   public String login(@RequestParam String password, HttpSession session,
       HttpServletRequest request) {
+    String key = "admin:" + request.getRemoteAddr();
+    if (loginAttemptService.isBlocked(key)) {
+      return "redirect:/admin/login?error=1";
+    }
     if (adminPassword.equals(password)) {
+      loginAttemptService.reset(key);
       session.setAttribute("adminLoggedIn", true);
       session.setMaxInactiveInterval(60 * 60 * 4); // 4시간
       return "redirect:/admin";
     }
+    loginAttemptService.recordFailure(key);
     return "redirect:/admin/login?error=1";
   }
 
