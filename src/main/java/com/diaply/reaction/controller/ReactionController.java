@@ -1,9 +1,11 @@
 package com.diaply.reaction.controller;
 
 import com.diaply.common.dto.ApiResponse;
+import com.diaply.reaction.dto.ReactionRequest;
 import com.diaply.reaction.dto.ReactionSummary;
 import com.diaply.reaction.service.ReactionService;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -11,7 +13,6 @@ import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
-import java.util.Map;
 
 @Tag(name = "이모지 반응", description = "일기 이모지 반응")
 @RestController
@@ -31,8 +32,8 @@ public class ReactionController {
   @PostMapping
   public ResponseEntity<ApiResponse<List<ReactionSummary>>> toggle(
       @PathVariable String diaryId,
-      @RequestBody Map<String, String> body,
+      @Valid @RequestBody ReactionRequest request,
       @AuthenticationPrincipal UserDetails u) {
-    return ResponseEntity.ok(ApiResponse.ok(reactionService.toggle(diaryId, u.getUsername(), body.get("emoji"))));
+    return ResponseEntity.ok(ApiResponse.ok(reactionService.toggle(diaryId, u.getUsername(), request.getEmoji())));
   }
 }
