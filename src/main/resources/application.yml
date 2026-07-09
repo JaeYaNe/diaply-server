@@ -83,7 +83,8 @@ firebase:
   credentials-path: ${FIREBASE_CREDENTIALS_PATH:firebase/firebase-adminsdk.json}
 
 admin:
-  password: ${ADMIN_PASSWORD:Qwer12#$}
+  # 기본값 없음: ADMIN_PASSWORD 환경변수 미설정 시 기동 실패(약한 기본값으로 조용히 뜨는 것 방지)
+  password: ${ADMIN_PASSWORD}
 
 server:
   port: ${SERVER_PORT:8080}

@@ -32,6 +32,9 @@ google:
 firebase:
   credentials-path: firebase/none-test.json
 
+admin:
+  password: test-admin-password
+
 logging:
   level:
     com.diaply: WARN
