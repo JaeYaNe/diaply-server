@@ -41,7 +41,9 @@ mybatis:
 
 jwt:
   secret: ${JWT_SECRET}
-  expiration-ms: ${JWT_EXPIRATION_MS:86400000}
+  # access 토큰 기본 1시간(노출 창 축소). refresh 쿠키가 자동 갱신하므로 UX 영향 최소.
+  # 프로덕션 실제 값은 EC2 .env의 JWT_EXPIRATION_MS를 따르므로, 프로덕션 단축은 .env에서 조정 필요.
+  expiration-ms: ${JWT_EXPIRATION_MS:3600000}
   # 자동로그인: refresh 토큰 30일 sliding (사용 시 회전하며 연장)
   refresh-expiration-ms: ${JWT_REFRESH_EXPIRATION_MS:2592000000}
 
@@ -90,6 +92,14 @@ server:
   port: ${SERVER_PORT:8080}
   # nginx가 TLS 종료 후 X-Forwarded-Proto를 전달 → Spring이 HTTPS로 인식(HSTS 헤더 적용에 필요)
   forward-headers-strategy: framework
+  servlet:
+    session:
+      timeout: 4h
+      cookie:
+        http-only: true
+        same-site: lax
+        # 로컬(http) 어드민 개발 시 SESSION_COOKIE_SECURE=false로 내릴 수 있음. 기본 프로덕션 안전값.
+        secure: ${SESSION_COOKIE_SECURE:true}
 
 springdoc:
   api-docs:
