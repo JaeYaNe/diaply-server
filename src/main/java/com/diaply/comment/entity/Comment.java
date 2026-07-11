@@ -1,10 +1,9 @@
 package com.diaply.comment.entity;
 
-import com.diaply.common.entity.BaseEntity;
 import jakarta.persistence.*;
 import lombok.*;
 
-import java.time.LocalDate;
+import java.time.LocalDateTime;
 
 @Entity
 @Table(
@@ -15,7 +14,7 @@ import java.time.LocalDate;
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 @Builder
 @AllArgsConstructor
-public class Comment extends BaseEntity {
+public class Comment {
 
   @Id
   @Column(name = "chat_id", length = 20)
@@ -30,11 +29,27 @@ public class Comment extends BaseEntity {
   @Column(name = "content", length = 200)
   private String content;
 
+  @Column(name = "register_date", updatable = false)
+  private LocalDateTime registerDate;
+
   @Column(name = "update_date")
-  private LocalDate updateDate;
+  private LocalDateTime updateDate;
+
+  @Column(name = "del_yn", length = 1, nullable = false)
+  private String delYn = "N";
+
+  @PrePersist
+  public void prePersist() {
+    if (this.registerDate == null) this.registerDate = LocalDateTime.now();
+    if (this.delYn == null) this.delYn = "N";
+  }
 
   public void updateContent(String content) {
     this.content = content;
-    this.updateDate = LocalDate.now();
+    this.updateDate = LocalDateTime.now();
+  }
+
+  public void delete() {
+    this.delYn = "Y";
   }
 }

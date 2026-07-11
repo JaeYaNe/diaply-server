@@ -4,7 +4,7 @@ import com.diaply.comment.entity.Comment;
 import lombok.Builder;
 import lombok.Getter;
 
-import java.time.LocalDate;
+import java.time.LocalDateTime;
 
 @Getter
 @Builder
@@ -17,7 +17,7 @@ public class CommentResponse {
   private String profileIcon;
   private String profileImageUrl;
   private String content;
-  private LocalDate registerDate;
+  private LocalDateTime registerDate;
 
   public static CommentResponse from(Comment comment) {
     return CommentResponse.builder()
