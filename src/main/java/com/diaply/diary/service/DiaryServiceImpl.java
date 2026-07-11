@@ -161,7 +161,8 @@ public class DiaryServiceImpl implements DiaryService {
       String nickNm          = member != null ? member.getNickNm() : null;
       String profileIcon     = member != null ? member.getProfileIcon() : null;
       String profileImageUrl = (member != null && member.getFileId() != null)
-          ? profileImageMap.get(member.getFileId()) : null;
+          ? profileImageMap.getOrDefault(member.getFileId(), member.getSocialProfileUrl())
+          : (member != null ? member.getSocialProfileUrl() : null);
       long commentCount = commentCountMap.getOrDefault(diary.getId(), 0L);
       List<String> tags = tagMap.getOrDefault(diary.getId(), Collections.emptyList());
       List<String> imageUrls = diary.getFileGrpId() != null
@@ -278,10 +279,13 @@ public class DiaryServiceImpl implements DiaryService {
   }
 
   private String loadProfileImageUrl(Member member) {
-    if (member == null || member.getFileId() == null) return null;
-    return fileInfoRepository.findById(member.getFileId())
-        .map(f -> f.getFileNm())
-        .orElse(null);
+    if (member == null) return null;
+    if (member.getFileId() != null) {
+      return fileInfoRepository.findById(member.getFileId())
+          .map(f -> f.getFileNm())
+          .orElse(member.getSocialProfileUrl());
+    }
+    return member.getSocialProfileUrl();
   }
 
   private Diary findDiaryWithAccess(String userId, String diaryId) {

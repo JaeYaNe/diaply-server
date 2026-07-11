@@ -130,10 +130,12 @@ public class CommentServiceImpl implements CommentService {
   }
 
   private String resolveProfileImageUrl(Member member) {
-    if (member.getFileId() == null) return null;
-    return fileInfoRepository.findById(member.getFileId())
-        .map(FileInfo::getFileNm)
-        .orElse(null);
+    if (member.getFileId() != null) {
+      return fileInfoRepository.findById(member.getFileId())
+          .map(FileInfo::getFileNm)
+          .orElse(member.getSocialProfileUrl());
+    }
+    return member.getSocialProfileUrl();
   }
 
   private String truncate(String text, int maxLen) {
