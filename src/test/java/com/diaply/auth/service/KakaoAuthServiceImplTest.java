@@ -46,6 +46,7 @@ class KakaoAuthServiceImplTest {
     kakaoAuthService = new KakaoAuthServiceImpl(memberRepository, jwtTokenProvider, refreshTokenRepository, restTemplate);
     ReflectionTestUtils.setField(kakaoAuthService, "clientId", "test-client-id");
     ReflectionTestUtils.setField(kakaoAuthService, "clientSecret", "");
+    ReflectionTestUtils.setField(kakaoAuthService, "appId", "");
     ReflectionTestUtils.setField(kakaoAuthService, "refreshExpirationMs", 2_592_000_000L);
   }
 
@@ -95,6 +96,30 @@ class KakaoAuthServiceImplTest {
         .isInstanceOf(CustomException.class)
         .satisfies(e -> assertThat(((CustomException) e).getStatus()).isEqualTo(HttpStatus.UNAUTHORIZED));
 
+    verifyNoInteractions(memberRepository);
+  }
+
+  @Test
+  void 카카오_토큰_발급_앱이_설정된_appId와_다르면_401_예외를_던진다() {
+    ReflectionTestUtils.setField(kakaoAuthService, "appId", "our-app-id");
+
+    when(restTemplate.exchange(
+        eq("https://kapi.kakao.com/v1/user/access_token_info"),
+        eq(HttpMethod.GET),
+        any(),
+        eq(Map.class)
+    )).thenReturn(org.springframework.http.ResponseEntity.ok(Map.of("id", 999L, "app_id", 777)));
+
+    assertThatThrownBy(() -> kakaoAuthService.kakaoLoginWithToken("other-app-token"))
+        .isInstanceOf(CustomException.class)
+        .satisfies(e -> assertThat(((CustomException) e).getStatus()).isEqualTo(HttpStatus.UNAUTHORIZED));
+
+    verify(restTemplate, never()).exchange(
+        eq("https://kapi.kakao.com/v2/user/me"),
+        eq(HttpMethod.GET),
+        any(),
+        eq(Map.class)
+    );
     verifyNoInteractions(memberRepository);
   }
 }
