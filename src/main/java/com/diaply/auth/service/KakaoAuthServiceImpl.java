@@ -43,6 +43,9 @@ public class KakaoAuthServiceImpl implements KakaoAuthService {
   @Value("${kakao.client-secret:}")
   private String clientSecret;
 
+  @Value("${kakao.app-id:}")
+  private String appId;
+
   @Value("${jwt.refresh-expiration-ms}")
   private long refreshExpirationMs;
 
@@ -54,6 +57,8 @@ public class KakaoAuthServiceImpl implements KakaoAuthService {
 
   @Override
   public TokenResponse kakaoLoginWithToken(String kakaoAccessToken) {
+    validateTokenAppId(kakaoAccessToken);
+
     Map<String, Object> userInfo = fetchKakaoUserInfo(kakaoAccessToken);
 
     String kakaoId = String.valueOf(userInfo.get("id"));
@@ -133,6 +138,37 @@ public class KakaoAuthServiceImpl implements KakaoAuthService {
     } catch (Exception e) {
       log.error("카카오 토큰 요청 예외: {}", e.getMessage(), e);
       throw new RuntimeException("카카오 인증 실패");
+    }
+  }
+
+  // 토큰 발급 앱 검증(구글 aud 검증과 대칭). kakao.app-id 미설정 시 기존 배포 호환을 위해 스킵.
+  @SuppressWarnings("unchecked")
+  private void validateTokenAppId(String kakaoAccessToken) {
+    if (appId.isBlank()) {
+      return;
+    }
+
+    HttpHeaders headers = new HttpHeaders();
+    headers.setBearerAuth(kakaoAccessToken);
+
+    Map<String, Object> tokenInfo;
+    try {
+      ResponseEntity<Map> response = restTemplate.exchange(
+          "https://kapi.kakao.com/v1/user/access_token_info",
+          HttpMethod.GET,
+          new HttpEntity<>(headers),
+          Map.class
+      );
+      tokenInfo = response.getBody();
+    } catch (HttpClientErrorException e) {
+      log.warn("카카오 토큰 정보 조회 실패 [{}]", e.getStatusCode());
+      throw new CustomException(ErrorCode.INVALID_TOKEN);
+    }
+
+    String tokenAppId = tokenInfo == null ? null : String.valueOf(tokenInfo.get("app_id"));
+    if (!appId.equals(tokenAppId)) {
+      log.warn("카카오 토큰 app_id 불일치: {}", tokenAppId);
+      throw new CustomException(ErrorCode.INVALID_TOKEN);
     }
   }
 
