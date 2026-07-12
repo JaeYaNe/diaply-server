@@ -1,6 +1,8 @@
 package com.diaply.auth.controller;
 
 import com.diaply.auth.dto.LoginRequest;
+import com.diaply.auth.dto.MobileGoogleLoginRequest;
+import com.diaply.auth.dto.MobileKakaoLoginRequest;
 import com.diaply.auth.dto.SignupRequest;
 import com.diaply.auth.dto.TokenResponse;
 import com.diaply.auth.service.AuthService;
@@ -121,6 +123,42 @@ public class AuthController {
       @RequestParam String redirectUri) {
     TokenResponse token = googleAuthService.googleLogin(code, redirectUri);
     return withRefreshCookie(ApiResponse.ok(token), token);
+  }
+
+  @Operation(summary = "모바일 카카오 로그인", description = "카카오 액세스 토큰을 검증해 로그인/가입 처리")
+  @PostMapping("/mobile/kakao")
+  public ResponseEntity<ApiResponse<TokenResponse>> mobileKakaoLogin(
+      @Valid @RequestBody MobileKakaoLoginRequest request, HttpServletRequest httpRequest) {
+    String ip = httpRequest.getRemoteAddr();
+    if (loginAttemptService.isBlocked(ip)) {
+      throw new CustomException(ErrorCode.LOGIN_ATTEMPTS_EXCEEDED);
+    }
+    try {
+      TokenResponse token = kakaoAuthService.kakaoLoginWithToken(request.getAccessToken());
+      loginAttemptService.reset(ip);
+      return withRefreshCookie(ApiResponse.ok(token), token);
+    } catch (CustomException e) {
+      loginAttemptService.recordFailure(ip);
+      throw e;
+    }
+  }
+
+  @Operation(summary = "모바일 구글 로그인", description = "구글 idToken을 검증해 로그인/가입 처리")
+  @PostMapping("/mobile/google")
+  public ResponseEntity<ApiResponse<TokenResponse>> mobileGoogleLogin(
+      @Valid @RequestBody MobileGoogleLoginRequest request, HttpServletRequest httpRequest) {
+    String ip = httpRequest.getRemoteAddr();
+    if (loginAttemptService.isBlocked(ip)) {
+      throw new CustomException(ErrorCode.LOGIN_ATTEMPTS_EXCEEDED);
+    }
+    try {
+      TokenResponse token = googleAuthService.googleLoginWithIdToken(request.getIdToken());
+      loginAttemptService.reset(ip);
+      return withRefreshCookie(ApiResponse.ok(token), token);
+    } catch (CustomException e) {
+      loginAttemptService.recordFailure(ip);
+      throw e;
+    }
   }
 
   @Operation(summary = "로그아웃", description = "Refresh Token 무효화 + 쿠키 제거")
