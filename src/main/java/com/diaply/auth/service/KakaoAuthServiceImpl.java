@@ -4,6 +4,8 @@ import com.diaply.auth.dto.TokenResponse;
 import com.diaply.auth.entity.RefreshToken;
 import com.diaply.auth.jwt.JwtTokenProvider;
 import com.diaply.auth.repository.RefreshTokenRepository;
+import com.diaply.common.exception.CustomException;
+import com.diaply.common.exception.ErrorCode;
 import com.diaply.common.util.IdGenerator;
 import com.diaply.member.entity.Member;
 import com.diaply.member.repository.MemberRepository;
@@ -47,6 +49,11 @@ public class KakaoAuthServiceImpl implements KakaoAuthService {
   @Override
   public TokenResponse kakaoLogin(String code, String redirectUri) {
     String kakaoAccessToken = fetchKakaoToken(code, redirectUri);
+    return kakaoLoginWithToken(kakaoAccessToken);
+  }
+
+  @Override
+  public TokenResponse kakaoLoginWithToken(String kakaoAccessToken) {
     Map<String, Object> userInfo = fetchKakaoUserInfo(kakaoAccessToken);
 
     String kakaoId = String.valueOf(userInfo.get("id"));
@@ -134,14 +141,18 @@ public class KakaoAuthServiceImpl implements KakaoAuthService {
     HttpHeaders headers = new HttpHeaders();
     headers.setBearerAuth(kakaoAccessToken);
 
-    ResponseEntity<Map> response = restTemplate.exchange(
-        "https://kapi.kakao.com/v2/user/me",
-        HttpMethod.GET,
-        new HttpEntity<>(headers),
-        Map.class
-    );
-
-    return response.getBody();
+    try {
+      ResponseEntity<Map> response = restTemplate.exchange(
+          "https://kapi.kakao.com/v2/user/me",
+          HttpMethod.GET,
+          new HttpEntity<>(headers),
+          Map.class
+      );
+      return response.getBody();
+    } catch (HttpClientErrorException e) {
+      log.warn("카카오 사용자 정보 조회 실패 [{}]", e.getStatusCode());
+      throw new CustomException(ErrorCode.INVALID_TOKEN);
+    }
   }
 
   private TokenResponse buildTokenResponse(Member member) {
