@@ -104,7 +104,8 @@ public class MemberServiceImpl implements MemberService {
         .size(BigDecimal.valueOf(image.getSize()))
         .build());
 
-    member.updateProfile(fileId, member.getProfileIcon());
+    // 사진을 올리면 이모지는 해제한다 — 프로필은 둘 중 하나만 노출된다.
+    member.updateProfile(fileId, null);
     return MemberResponse.of(member, imageUrl);
   }
 
@@ -112,7 +113,9 @@ public class MemberServiceImpl implements MemberService {
   @Transactional
   public MemberResponse updateProfileIcon(String userId, String profileIcon) {
     Member member = findMember(userId);
-    member.updateProfile(member.getFileId(), profileIcon);
+    // 프로필은 사진과 이모지 중 하나만 노출된다(사진 우선). 이모지를 고르면
+    // 사진 참조를 끊어야 실제로 이모지가 보인다. 업로드된 파일 자체는 남는다.
+    member.updateProfile(null, profileIcon);
     return MemberResponse.of(member, resolveProfileImageUrl(member));
   }
 
@@ -125,11 +128,20 @@ public class MemberServiceImpl implements MemberService {
     member.anonymize();
   }
 
+  /**
+   * 프로필 노출 우선순위: 업로드 사진 > 직접 고른 이모지 > 소셜 프로필 사진.
+   * 이모지를 고른 회원에게 소셜 사진 URL을 내려주면 클라이언트가 사진을 우선 그려
+   * 이모지가 영영 보이지 않는다.
+   */
   private String resolveProfileImageUrl(Member member) {
     if (member.getFileId() != null) {
       return fileInfoRepository.findById(member.getFileId())
           .map(FileInfo::getFileNm)
           .orElse(null);
+    }
+    String icon = member.getProfileIcon();
+    if (icon != null && !icon.isBlank()) {
+      return null;
     }
     return member.getSocialProfileUrl();
   }
