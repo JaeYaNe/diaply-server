@@ -35,6 +35,8 @@ public class Comment {
   @Column(name = "update_date")
   private LocalDateTime updateDate;
 
+  // @Builder.Default 없이는 빌더가 필드 초기화를 무시해 delYn이 null로 만들어진다.
+  @Builder.Default
   @Column(name = "del_yn", length = 1, nullable = false)
   private String delYn = "N";
 
