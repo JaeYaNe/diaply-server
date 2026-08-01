@@ -112,8 +112,9 @@ class DiaryVisibilityUpdateTest {
   void 작성자가_아닌_그룹_멤버는_공개범위를_변경할_수_없다() {
     Diary d = diary("user-1", "group-1");
     given(diaryRepository.findById("diary-1")).willReturn(Optional.of(d));
-    given(groupMemberRepository.existsByIdGroupIdAndIdUserIdAndDelYn("group-1", "user-2", "N"))
-        .willReturn(true);
+    // 열람 권한이 있어도 막힌다. 소유자 검사가 findOwnDiary 로 앞당겨져 이 stub 은 이제 호출되지 않는다.
+    lenient().when(groupMemberRepository.existsByIdGroupIdAndIdUserIdAndDelYn("group-1", "user-2", "N"))
+        .thenReturn(true);
 
     assertThatThrownBy(() -> diaryService.updateDiary("user-2", "diary-1", request(null)))
         .isInstanceOf(CustomException.class)
