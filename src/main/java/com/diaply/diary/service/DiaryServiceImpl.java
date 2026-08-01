@@ -110,6 +110,11 @@ public class DiaryServiceImpl implements DiaryService {
   }
 
   @Override
+  public String getReadableContent(String userId, String diaryId) {
+    return findDiaryWithAccess(userId, diaryId).getContent();
+  }
+
+  @Override
   public List<DiaryResponse> getMyDiaries(String userId) {
     return diaryRepository.findByUserIdAndDelYnOrderByRegisterDateDesc(userId, "N").stream()
         .map(this::toResponse)

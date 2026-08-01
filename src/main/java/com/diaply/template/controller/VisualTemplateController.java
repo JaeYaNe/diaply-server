@@ -1,10 +1,7 @@
 package com.diaply.template.controller;
 
 import com.diaply.common.dto.ApiResponse;
-import com.diaply.common.exception.CustomException;
-import com.diaply.common.exception.ErrorCode;
-import com.diaply.diary.entity.Diary;
-import com.diaply.diary.repository.DiaryRepository;
+import com.diaply.diary.service.DiaryService;
 import com.diaply.template.dto.VisualTemplateDto;
 import com.diaply.template.service.TemplateResultService;
 import com.diaply.template.service.VisualTemplateService;
@@ -23,7 +20,7 @@ public class VisualTemplateController {
 
   private final VisualTemplateService  visualTemplateService;
   private final TemplateResultService  templateResultService;
-  private final DiaryRepository        diaryRepository;
+  private final DiaryService           diaryService;
 
   @GetMapping("/api/visual-templates")
   public ResponseEntity<ApiResponse<List<VisualTemplateDto>>> getActive() {
@@ -35,14 +32,15 @@ public class VisualTemplateController {
       @AuthenticationPrincipal UserDetails user,
       @RequestBody ChunkRequest req
   ) {
-    Diary diary = diaryRepository.findById(req.diaryId())
-        .orElseThrow(() -> new CustomException(ErrorCode.DIARY_NOT_FOUND));
+    // 예전에는 DiaryRepository 를 직접 읽어 접근 검사가 전혀 없었다. 로그인만 하면 임의의
+    // diaryId 로 남의 비공개 일기 본문을 AI 가공 결과로 받아 갈 수 있었다.
+    String content = diaryService.getReadableContent(user.getUsername(), req.diaryId());
 
-    if (diary.getContent() == null || diary.getContent().isBlank()) {
+    if (content == null || content.isBlank()) {
       return ResponseEntity.ok(ApiResponse.ok("{}"));
     }
 
-    String result = templateResultService.getOrGenerate(diary.getContent(), req.diaryId(), req.tmplKey());
+    String result = templateResultService.getOrGenerate(content, req.diaryId(), req.tmplKey());
     return ResponseEntity.ok(ApiResponse.ok(result));
   }
 
