@@ -13,6 +13,7 @@ import com.diaply.file.entity.FileInfo;
 import com.diaply.file.repository.FileInfoRepository;
 import com.diaply.group.repository.GroupMemberRepository;
 import com.diaply.member.entity.Member;
+import com.diaply.member.service.ProfileImageResolver;
 import com.diaply.member.repository.MemberRepository;
 import com.diaply.notification.service.NotificationService;
 import lombok.RequiredArgsConstructor;
@@ -130,12 +131,13 @@ public class CommentServiceImpl implements CommentService {
   }
 
   private String resolveProfileImageUrl(Member member) {
-    if (member.getFileId() != null) {
-      return fileInfoRepository.findById(member.getFileId())
-          .map(FileInfo::getFileNm)
-          .orElse(member.getSocialProfileUrl());
+    if (member == null || member.getFileId() == null) {
+      return ProfileImageResolver.resolve(member, java.util.Collections.emptyMap());
     }
-    return member.getSocialProfileUrl();
+    java.util.Map<String, String> uploaded = fileInfoRepository.findById(member.getFileId())
+        .map(f -> java.util.Map.of(member.getFileId(), f.getFileNm()))
+        .orElse(java.util.Collections.emptyMap());
+    return ProfileImageResolver.resolve(member, uploaded);
   }
 
   private String truncate(String text, int maxLen) {

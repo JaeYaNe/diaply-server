@@ -134,17 +134,15 @@ public class MemberServiceImpl implements MemberService {
    * 이모지가 영영 보이지 않는다.
    */
   private String resolveProfileImageUrl(Member member) {
-    if (member.getFileId() != null) {
-      return fileInfoRepository.findById(member.getFileId())
-          .map(FileInfo::getFileNm)
-          .orElse(null);
+    if (member == null || member.getFileId() == null) {
+      return ProfileImageResolver.resolve(member, java.util.Collections.emptyMap());
     }
-    String icon = member.getProfileIcon();
-    if (icon != null && !icon.isBlank()) {
-      return null;
-    }
-    return member.getSocialProfileUrl();
+    java.util.Map<String, String> uploaded = fileInfoRepository.findById(member.getFileId())
+        .map(f -> java.util.Map.of(member.getFileId(), f.getFileNm()))
+        .orElse(java.util.Collections.emptyMap());
+    return ProfileImageResolver.resolve(member, uploaded);
   }
+
 
   private Member findMember(String userId) {
     return memberRepository.findById(userId)

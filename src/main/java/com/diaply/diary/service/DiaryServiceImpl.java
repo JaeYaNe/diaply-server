@@ -25,6 +25,7 @@ import com.diaply.file.repository.FileInfoRepository;
 import com.diaply.group.repository.GroupMemberRepository;
 import com.diaply.member.entity.Member;
 import com.diaply.member.repository.MemberRepository;
+import com.diaply.member.service.ProfileImageResolver;
 import com.diaply.notification.service.NotificationService;
 import com.diaply.template.service.TemplateResultService;
 import lombok.RequiredArgsConstructor;
@@ -160,9 +161,7 @@ public class DiaryServiceImpl implements DiaryService {
       Member member = memberMap.get(diary.getUserId());
       String nickNm          = member != null ? member.getNickNm() : null;
       String profileIcon     = member != null ? member.getProfileIcon() : null;
-      String profileImageUrl = (member != null && member.getFileId() != null)
-          ? profileImageMap.getOrDefault(member.getFileId(), member.getSocialProfileUrl())
-          : (member != null ? member.getSocialProfileUrl() : null);
+      String profileImageUrl = ProfileImageResolver.resolve(member, profileImageMap);
       long commentCount = commentCountMap.getOrDefault(diary.getId(), 0L);
       List<String> tags = tagMap.getOrDefault(diary.getId(), Collections.emptyList());
       List<String> imageUrls = diary.getFileGrpId() != null
@@ -276,13 +275,13 @@ public class DiaryServiceImpl implements DiaryService {
   }
 
   private String loadProfileImageUrl(Member member) {
-    if (member == null) return null;
-    if (member.getFileId() != null) {
-      return fileInfoRepository.findById(member.getFileId())
-          .map(f -> f.getFileNm())
-          .orElse(member.getSocialProfileUrl());
+    if (member == null || member.getFileId() == null) {
+      return ProfileImageResolver.resolve(member, Collections.emptyMap());
     }
-    return member.getSocialProfileUrl();
+    Map<String, String> uploaded = fileInfoRepository.findById(member.getFileId())
+        .map(f -> Map.of(member.getFileId(), f.getFileNm()))
+        .orElse(Collections.emptyMap());
+    return ProfileImageResolver.resolve(member, uploaded);
   }
 
   /**
