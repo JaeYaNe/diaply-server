@@ -207,12 +207,9 @@ public class DiaryServiceImpl implements DiaryService {
   @Override
   @Transactional
   public DiaryResponse updateDiary(String userId, String diaryId, DiaryRequest request) {
-    Diary diary = findDiaryWithAccess(userId, diaryId);
+    Diary diary = findOwnDiary(userId, diaryId);
     String newGroupId = request.getGroupId();
     if (!Objects.equals(newGroupId, diary.getGroupId())) {
-      if (!diary.getUserId().equals(userId)) {
-        throw new CustomException(ErrorCode.DIARY_ACCESS_DENIED);
-      }
       // 그룹별 1일 1피드 정책: 일기 작성일 기준으로 대상 그룹에 이미 일기가 있으면 이동 불가
       if (newGroupId != null && diaryRepository.existsByUserIdAndGroupIdAndRegisterDateAndDelYn(
           userId, newGroupId, diary.getRegisterDate(), "N")) {
@@ -229,7 +226,7 @@ public class DiaryServiceImpl implements DiaryService {
   @Override
   @Transactional
   public void deleteDiary(String userId, String diaryId) {
-    findDiaryWithAccess(userId, diaryId).delete();
+    findOwnDiary(userId, diaryId).delete();
   }
 
   private int getAiDailyLimit() {
@@ -286,6 +283,21 @@ public class DiaryServiceImpl implements DiaryService {
           .orElse(member.getSocialProfileUrl());
     }
     return member.getSocialProfileUrl();
+  }
+
+  /**
+   * 수정·삭제용 조회. 열람과 달리 작성자 본인만 허용한다.
+   *
+   * <p>findDiaryWithAccess 는 그룹 멤버에게도 통과를 주므로 변경 작업에 쓰면 안 된다.
+   */
+  private Diary findOwnDiary(String userId, String diaryId) {
+    Diary diary = diaryRepository.findById(diaryId)
+        .orElseThrow(() -> new CustomException(ErrorCode.DIARY_NOT_FOUND));
+    if ("Y".equals(diary.getDelYn())) throw new CustomException(ErrorCode.DIARY_NOT_FOUND);
+    if (!diary.getUserId().equals(userId)) {
+      throw new CustomException(ErrorCode.DIARY_ACCESS_DENIED);
+    }
+    return diary;
   }
 
   private Diary findDiaryWithAccess(String userId, String diaryId) {
