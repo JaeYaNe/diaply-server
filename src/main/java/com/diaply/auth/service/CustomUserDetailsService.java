@@ -21,7 +21,10 @@ public class CustomUserDetailsService implements UserDetailsService {
   /** username = USER_ID (PK) */
   @Override
   public UserDetails loadUserByUsername(String userId) throws UsernameNotFoundException {
+    // 탈퇴 전에 발급된 토큰은 만료 전까지 살아 있다. 여기서 막지 않으면
+    // 탈퇴한 계정이 그대로 글을 쓰고 그룹을 만들 수 있다.
     Member member = memberRepository.findById(userId)
+        .filter(m -> !"Y".equals(m.getDelYn()))
         .orElseThrow(() -> new UsernameNotFoundException("회원 없음: " + userId));
 
     String role = "Y".equals(member.getAuthon()) ? "ROLE_ADMIN" : "ROLE_USER";
