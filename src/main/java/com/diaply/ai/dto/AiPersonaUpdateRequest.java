@@ -8,7 +8,6 @@ import lombok.NoArgsConstructor;
 public class AiPersonaUpdateRequest {
   private String personaNm;
   private String emoji;
-  private String useGrok;
   private String personaDesc;
   private int    displayOrder;
   private String useYn;

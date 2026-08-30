@@ -21,9 +21,6 @@ public class AiPersonaEntity {
   @Column(name = "emoji", length = 10)
   private String emoji;
 
-  @Column(name = "use_grok", nullable = false, length = 1)
-  private String useGrok;
-
   @Column(name = "persona_desc", nullable = false, columnDefinition = "TEXT")
   private String personaDesc;
 
@@ -33,14 +30,9 @@ public class AiPersonaEntity {
   @Column(name = "use_yn", nullable = false, length = 1)
   private String useYn;
 
-  public boolean isUseGrok() {
-    return "Y".equals(useGrok);
-  }
-
-  public void update(String personaNm, String emoji, String useGrok, String personaDesc, int displayOrder, String useYn) {
+  public void update(String personaNm, String emoji, String personaDesc, int displayOrder, String useYn) {
     this.personaNm    = personaNm;
     this.emoji        = emoji;
-    this.useGrok      = useGrok;
     this.personaDesc  = personaDesc;
     this.displayOrder = displayOrder;
     this.useYn        = useYn;
