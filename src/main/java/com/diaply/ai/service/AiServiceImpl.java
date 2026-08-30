@@ -118,15 +118,26 @@ public class AiServiceImpl implements AiService {
   }
 
   @Override
+  public String activeModel() {
+    return deepseekModel;
+  }
+
+  @Override
   public String generateTemplateChunk(String diaryContent, String tmplKey) {
     VisualTemplateEntity tmpl = visualTemplateRepository.findById(tmplKey)
         .orElseThrow(() -> new CustomException(ErrorCode.AI_REQUEST_FAILED));
 
-    String userMsg = tmpl.getAiPrompt().replace("{content}", diaryContent);
+    // 총평 경로와 같은 방어선을 태운다. 여기는 인젝션 필터도 길이 제한도 없었다.
+    inputGuard.validateInjection(diaryContent);
+    String safeContent = inputGuard.sanitizeAndClamp(diaryContent);
+
+    String userMsg = tmpl.getAiPrompt().replace("{content}", safeContent);
     String sysMsg  = "JSON만 반환하세요. 마크다운 코드블록 없이. 다른 텍스트 없이.";
 
     try {
       return callChunkApi(tmpl.getAiModel(), sysMsg, userMsg);
+    } catch (CustomException e) {
+      throw e;
     } catch (Exception e) {
       log.error("템플릿 청킹 실패 [{}]: {}", tmplKey, e.getMessage());
       throw new CustomException(ErrorCode.AI_REQUEST_FAILED);

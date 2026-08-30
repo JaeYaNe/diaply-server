@@ -227,6 +227,14 @@
             <p class="text-xs text-slate-400 mb-1">1일 한도 (인당)</p>
             <p id="aiLimit" class="text-2xl font-black text-slate-800 dark:text-slate-100">-</p>
           </div>
+          <div class="bg-slate-50 dark:bg-slate-800 rounded-lg p-3">
+            <p class="text-xs text-slate-400 mb-1">오늘 실패</p>
+            <p id="aiFailedToday" class="text-2xl font-black text-slate-800 dark:text-slate-100">-</p>
+          </div>
+          <div class="bg-slate-50 dark:bg-slate-800 rounded-lg p-3">
+            <p class="text-xs text-slate-400 mb-1">평균 응답</p>
+            <p id="aiAvgElapsed" class="text-2xl font-black text-slate-800 dark:text-slate-100">-</p>
+          </div>
         </div>
         <div class="mb-4">
           <p class="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">지난 7일 추이</p>
@@ -241,11 +249,22 @@
       <!-- AI 한도 설정 -->
       <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl p-5">
         <h3 class="text-sm font-bold mb-3 text-slate-700 dark:text-slate-200">AI 한도 설정</h3>
-        <div class="flex gap-2">
-          <input id="aiLimitInput" type="number" min="1" max="100" placeholder="10"
-            class="w-28 px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-red-500">
-          <button onclick="saveAiLimit()"
-            class="px-4 py-2 text-sm font-semibold bg-red-500 hover:bg-red-600 text-white rounded-lg transition-colors">저장</button>
+        <div class="space-y-2">
+          <div class="flex gap-2 items-center">
+            <span class="text-xs text-slate-400 w-20">총평 / 일</span>
+            <input id="aiLimitInput" type="number" min="1" max="100" placeholder="10"
+              class="w-28 px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-red-500">
+            <button onclick="saveAiLimit()"
+              class="px-4 py-2 text-sm font-semibold bg-red-500 hover:bg-red-600 text-white rounded-lg transition-colors">저장</button>
+          </div>
+          <div class="flex gap-2 items-center">
+            <span class="text-xs text-slate-400 w-20">결과지 / 일</span>
+            <input id="aiChunkLimitInput" type="number" min="1" max="500" placeholder="30"
+              class="w-28 px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-red-500">
+            <button onclick="saveAiChunkLimit()"
+              class="px-4 py-2 text-sm font-semibold bg-red-500 hover:bg-red-600 text-white rounded-lg transition-colors">저장</button>
+          </div>
+          <p class="text-xs text-slate-400">결과지는 템플릿 종류만큼 곱해지므로 총평과 같은 값이면 바로 막힌다.</p>
         </div>
       </div>
 
@@ -853,6 +872,12 @@ async function loadRevenueStats() {
     const d = (await r.json()).data;
     $('aiTodayTotal').textContent = d.todayTotal;
     $('aiLimit').textContent = d.aiLimit;
+    const failRate = d.todayTotal > 0 ? Math.round(d.failedToday / d.todayTotal * 100) : 0;
+    const failEl = $('aiFailedToday');
+    failEl.textContent = `${d.failedToday} (${failRate}%)`;
+    failEl.className = 'text-2xl font-black ' + (failRate >= 20
+      ? 'text-red-500' : 'text-slate-800 dark:text-slate-100');
+    $('aiAvgElapsed').textContent = d.avgElapsedMs ? d.avgElapsedMs + ' ms' : '-';
     $('aiDailyTable').innerHTML = (d.last7days || []).map(x =>
       `<div class="flex justify-between"><span>${x.date}</span><span class="font-mono">${x.count}회</span></div>`
     ).join('') || '<p class="text-slate-400">데이터 없음</p>';
@@ -867,6 +892,17 @@ async function loadRevenueStats() {
     $('creditTotalBalance').textContent = dc.totalBalance ?? '-';
     $('creditRecentEarned').textContent = dc.recentEarned ?? '-';
   }
+}
+
+async function saveAiChunkLimit() {
+  const val = $('aiChunkLimitInput').value;
+  if (!val || isNaN(val) || val < 1) { toast('올바른 숫자를 입력하세요', 'error'); return; }
+  const r = await fetch('/admin/api/ads/AI_CHUNK_DAILY_LIMIT', {
+    method: 'PUT', headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({ val: String(val) })
+  });
+  if (!r.ok) { toast('저장 실패', 'error'); return; }
+  toast('결과지 한도 저장 완료');
 }
 
 async function saveAiLimit() {

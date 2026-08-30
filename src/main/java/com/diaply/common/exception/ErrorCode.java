@@ -54,6 +54,7 @@ public enum ErrorCode {
   AI_PROMPT_INJECTION(HttpStatus.BAD_REQUEST, "AI_004", "일기 내용에 허용되지 않는 표현이 포함되어 있습니다."),
   AI_PERSONA_NOT_FOUND(HttpStatus.NOT_FOUND, "AI_005", "존재하지 않는 AI 페르소나입니다."),
   AI_DIARY_EXPIRED(HttpStatus.BAD_REQUEST, "AI_006", "작성 후 7일이 지난 일기는 AI 총평을 생성할 수 없습니다."),
+  AI_CHUNK_DAILY_LIMIT_EXCEEDED(HttpStatus.TOO_MANY_REQUESTS, "AI_007", "결과지 생성 한도를 초과했습니다. 내일 다시 시도해주세요."),
 
   // 알림
   NOTIFICATION_NOT_FOUND(HttpStatus.NOT_FOUND, "NOTI_001", "존재하지 않는 알림입니다."),

@@ -6,6 +6,8 @@ import java.util.List;
 public record AdminAiStatsResponse(
     long todayTotal,
     long aiLimit,
+    long failedToday,
+    long avgElapsedMs,
     List<DailyCount> last7days,
     List<UserCount> topUsers
 ) {
