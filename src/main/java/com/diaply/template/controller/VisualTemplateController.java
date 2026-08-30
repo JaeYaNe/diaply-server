@@ -40,7 +40,8 @@ public class VisualTemplateController {
       return ResponseEntity.ok(ApiResponse.ok("{}"));
     }
 
-    String result = templateResultService.getOrGenerate(content, req.diaryId(), req.tmplKey());
+    String result = templateResultService.getOrGenerate(
+        user.getUsername(), content, req.diaryId(), req.tmplKey());
     return ResponseEntity.ok(ApiResponse.ok(result));
   }
 

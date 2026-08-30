@@ -13,4 +13,7 @@ public interface AiService {
 
   /** 결과 템플릿용 AI 청킹 — 일기 내용을 템플릿 타입에 맞는 JSON으로 변환 */
   String generateTemplateChunk(String diaryContent, String tmplKey);
+
+  /** 총평에 쓰는 모델명 — 호출 로그 기록용 */
+  String activeModel();
 }

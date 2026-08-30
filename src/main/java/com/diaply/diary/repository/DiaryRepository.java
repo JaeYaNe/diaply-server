@@ -15,17 +15,8 @@ public interface DiaryRepository extends JpaRepository<Diary, String> {
   List<Diary> findByUserIdAndRegisterDateBetweenAndDelYnOrderByRegisterDateDesc(
       String userId, LocalDate from, LocalDate to, String delYn);
 
-  @Query("SELECT COUNT(d) FROM Diary d WHERE d.userId = :userId AND d.aiResultDate = :today AND d.delYn = 'N'")
-  long countTodayAiUsage(@Param("userId") String userId, @Param("today") LocalDate today);
-
-  @Query("SELECT COUNT(d) FROM Diary d WHERE d.aiResultDate = :today AND d.delYn = 'N'")
-  long countTotalAiUsageToday(@Param("today") LocalDate today);
-
-  @Query("SELECT d.aiResultDate as date, COUNT(d) as cnt FROM Diary d WHERE d.aiResultDate >= :from AND d.delYn = 'N' GROUP BY d.aiResultDate ORDER BY d.aiResultDate DESC")
-  List<Object[]> countAiUsageByDate(@Param("from") LocalDate from);
-
-  @Query(value = "SELECT d.user_id, COUNT(d.*) as cnt FROM tb_diary d WHERE d.ai_result_date = :today AND d.del_yn = 'N' GROUP BY d.user_id ORDER BY cnt DESC LIMIT 10", nativeQuery = true)
-  List<Object[]> topAiUsersToday(@Param("today") LocalDate today);
+  // AI 사용량 집계는 tb_ai_call_log 로 옮겼다(AiCallLogRepository). ai_result_date 기준 집계는
+  // 재생성·실패·동시 요청을 세지 못해 한도의 근거가 될 수 없다.
 
   @Query("SELECT COUNT(DISTINCT d.userId) FROM Diary d WHERE d.groupId = :groupId AND d.registerDate = :date AND d.delYn = 'N'")
   long countTodayWritersByGroupId(@Param("groupId") String groupId, @Param("date") LocalDate date);

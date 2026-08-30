@@ -14,7 +14,7 @@ import java.util.regex.Pattern;
 @Component
 public class AiInputGuard {
 
-  private static final int MAX_INPUT_LENGTH = 2000;
+  public static final int MAX_INPUT_LENGTH = 2000;
 
   // 영문 인젝션 패턴
   private static final List<Pattern> INJECTION_PATTERNS = List.of(
@@ -58,6 +58,15 @@ public class AiInputGuard {
     if (content.length() > MAX_INPUT_LENGTH) {
       throw new CustomException(ErrorCode.INVALID_INPUT);
     }
+    validateInjection(content);
+  }
+
+  /**
+   * 길이 검사 없이 인젝션만 본다. 결과지는 이미 저장된 일기를 가공하는 경로라, 긴 일기를 거절하는
+   * 대신 {@link #sanitizeAndClamp} 로 잘라 보낸다.
+   */
+  public void validateInjection(String content) {
+    if (content == null || content.isBlank()) return;
 
     String normalized = content.toLowerCase().replaceAll("\\s+", " ");
 
@@ -84,5 +93,11 @@ public class AiInputGuard {
         .replace("<|", "")
         .replace("|>", "")
         .trim();
+  }
+
+  /** 이스케이프 후 최대 길이로 자른다. 입력 토큰이 무제한으로 늘어나는 것을 막는다. */
+  public String sanitizeAndClamp(String content) {
+    String safe = sanitize(content);
+    return safe.length() <= MAX_INPUT_LENGTH ? safe : safe.substring(0, MAX_INPUT_LENGTH);
   }
 }

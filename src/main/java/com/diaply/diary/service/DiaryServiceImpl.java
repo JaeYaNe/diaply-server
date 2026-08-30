@@ -1,6 +1,7 @@
 package com.diaply.diary.service;
 
 import com.diaply.ad.service.AdConfigService;
+import com.diaply.ai.service.AiCallLogService;
 import com.diaply.common.dto.PageResponse;
 import com.diaply.credit.service.CreditService;
 import com.diaply.common.exception.CustomException;
@@ -64,6 +65,7 @@ public class DiaryServiceImpl implements DiaryService {
   private final AdConfigService adConfigService;
   private final CreditService creditService;
   private final DiaryAiAsyncService diaryAiAsyncService;
+  private final AiCallLogService aiCallLogService;
 
   @Override
   @Transactional
@@ -246,25 +248,28 @@ public class DiaryServiceImpl implements DiaryService {
   @Override
   @Transactional
   public DiaryResponse generateAiResult(String userId, String diaryId, String personaId) {
-    int limit = getAiDailyLimit();
-    long todayCount = diaryRepository.countTodayAiUsage(userId, LocalDate.now());
-    if (todayCount >= limit) {
-      throw new CustomException(ErrorCode.AI_DAILY_LIMIT_EXCEEDED);
-    }
     Diary diary = findDiaryWithAccess(userId, diaryId);
     if (ChronoUnit.DAYS.between(diary.getRegisterDate(), LocalDate.now()) > 7) {
       throw new CustomException(ErrorCode.AI_DIARY_EXPIRED);
     }
+
+    // 자리를 먼저 잡고 세어야 동시 요청이 서로의 선점을 본다. 세고 나서 잡으면 그 사이가 그대로 구멍이다.
+    String callId = aiCallLogService.reserve(userId, diaryId, AiCallLogService.CALL_TYPE_REVIEW, null);
+    if (aiCallLogService.countTodayUsage(userId, AiCallLogService.CALL_TYPE_REVIEW) > getAiDailyLimit()) {
+      aiCallLogService.cancel(callId);
+      throw new CustomException(ErrorCode.AI_DAILY_LIMIT_EXCEEDED);
+    }
+
     diary.updateAiStatus("PENDING");
     diaryRepository.save(diary);
-    diaryAiAsyncService.generateAsync(diaryId, userId, personaId, diary.getContent());
+    diaryAiAsyncService.generateAsync(diaryId, userId, personaId, diary.getContent(), callId);
     return toResponse(diary);
   }
 
   @Override
   public AiUsageResponse getAiUsage(String userId) {
     int limit = getAiDailyLimit();
-    long used = diaryRepository.countTodayAiUsage(userId, LocalDate.now());
+    long used = aiCallLogService.countTodayUsage(userId, AiCallLogService.CALL_TYPE_REVIEW);
     return new AiUsageResponse(used, limit, Math.max(0, limit - used));
   }
 

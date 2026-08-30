@@ -8,6 +8,7 @@ import com.diaply.admin.dto.AdminTestResultDto;
 import com.diaply.admin.dto.AdminUserSummary;
 import com.diaply.admin.entity.AdminPromptLogEntity;
 import com.diaply.admin.repository.AdminPromptLogRepository;
+import com.diaply.ai.repository.AiCallLogRepository;
 import com.diaply.ai.service.AiService;
 import com.diaply.common.exception.CustomException;
 import com.diaply.common.exception.ErrorCode;
@@ -39,6 +40,7 @@ public class AdminServiceImpl implements AdminService {
   private final AiService                aiService;
   private final AdminPromptLogRepository logRepository;
   private final DiaryRepository          diaryRepository;
+  private final AiCallLogRepository       aiCallLogRepository;
   private final AdConfigService          adConfigService;
   private final CreditAccountRepository  creditAccountRepository;
   private final CreditHistoryRepository  creditHistoryRepository;
@@ -87,8 +89,14 @@ public class AdminServiceImpl implements AdminService {
 
   @Override
   public AdminAiStatsResponse getAiStats() {
-    LocalDate today = LocalDate.now();
-    long todayTotal = diaryRepository.countTotalAiUsageToday(today);
+    LocalDate today          = LocalDate.now();
+    LocalDateTime todayStart = today.atStartOfDay();
+    LocalDateTime todayEnd   = today.plusDays(1).atStartOfDay();
+
+    // 일기 행이 아니라 실제 호출 수를 센다. 재생성·실패·동시 요청이 여기서는 전부 잡힌다.
+    long todayTotal  = aiCallLogRepository.countAllUsage(todayStart, todayEnd);
+    long failedToday = aiCallLogRepository.countFailed(todayStart, todayEnd);
+    Double avgMs     = aiCallLogRepository.avgElapsedMs(todayStart, todayEnd);
 
     String limitStr = adConfigService.getVal("AI_DAILY_LIMIT");
     long aiLimit = 10L;
@@ -98,21 +106,22 @@ public class AdminServiceImpl implements AdminService {
       log.warn("AI_DAILY_LIMIT 파싱 실패, 기본값 10 사용");
     }
 
-    List<Object[]> dailyRaw = diaryRepository.countAiUsageByDate(today.minusDays(6));
+    List<Object[]> dailyRaw = aiCallLogRepository.countByDate(today.minusDays(6).atStartOfDay());
     List<AdminAiStatsResponse.DailyCount> last7days = dailyRaw.stream()
         .map(r -> new AdminAiStatsResponse.DailyCount(
-            (LocalDate) r[0],
+            LocalDate.parse((String) r[0]),
             ((Number) r[1]).longValue()))
         .collect(Collectors.toList());
 
-    List<Object[]> topRaw = diaryRepository.topAiUsersToday(today);
+    List<Object[]> topRaw = aiCallLogRepository.topUsers(todayStart, todayEnd);
     List<AdminAiStatsResponse.UserCount> topUsers = topRaw.stream()
         .map(r -> new AdminAiStatsResponse.UserCount(
             (String) r[0],
             ((Number) r[1]).longValue()))
         .collect(Collectors.toList());
 
-    return new AdminAiStatsResponse(todayTotal, aiLimit, last7days, topUsers);
+    return new AdminAiStatsResponse(todayTotal, aiLimit, failedToday,
+        avgMs == null ? 0L : Math.round(avgMs), last7days, topUsers);
   }
 
   @Override
@@ -132,7 +141,7 @@ public class AdminServiceImpl implements AdminService {
     long totalUsers   = memberRepository.countByDelYn("N");
     long totalDiaries = diaryRepository.countActiveDiaries();
     long diariesToday = diaryRepository.countDiariesToday(today);
-    long aiUsageToday = diaryRepository.countTotalAiUsageToday(today);
+    long aiUsageToday = aiCallLogRepository.countAllUsage(today.atStartOfDay(), today.plusDays(1).atStartOfDay());
 
     List<AdminDashboardResponse.DailyCount> userJoin = memberRepository.countJoinByDate(from30)
         .stream().map(r -> new AdminDashboardResponse.DailyCount(r[0].toString(), ((Number) r[1]).longValue()))
@@ -142,7 +151,7 @@ public class AdminServiceImpl implements AdminService {
         .stream().map(r -> new AdminDashboardResponse.DailyCount(r[0].toString(), ((Number) r[1]).longValue()))
         .collect(Collectors.toList());
 
-    List<AdminDashboardResponse.DailyCount> aiTrend = diaryRepository.countAiUsageByDate(from14)
+    List<AdminDashboardResponse.DailyCount> aiTrend = aiCallLogRepository.countByDate(from14.atStartOfDay())
         .stream().map(r -> new AdminDashboardResponse.DailyCount(r[0].toString(), ((Number) r[1]).longValue()))
         .collect(Collectors.toList());
 
