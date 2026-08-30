@@ -7,6 +7,10 @@ spring:
     hikari:
       connection-init-sql: "SELECT 1"
 
+  # 테스트는 H2 다. V1 baseline 은 PostgreSQL 덤프라 여기서 돌릴 수 없다.
+  flyway:
+    enabled: false
+
   jpa:
     hibernate:
       ddl-auto: none
