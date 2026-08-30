@@ -67,7 +67,6 @@ public class AiPersonaServiceImpl implements AiPersonaService {
         .personaId(req.getPersonaId().toUpperCase())
         .personaNm(req.getPersonaNm())
         .emoji(req.getEmoji())
-        .useGrok(req.getUseGrok() != null ? req.getUseGrok() : "N")
         .personaDesc(req.getPersonaDesc())
         .displayOrder(req.getDisplayOrder())
         .useYn(req.getUseYn() != null ? req.getUseYn() : "Y")
@@ -81,7 +80,7 @@ public class AiPersonaServiceImpl implements AiPersonaService {
     AiPersonaEntity persona = personaRepository.findById(personaId)
         .orElseThrow(() -> new CustomException(ErrorCode.AI_PERSONA_NOT_FOUND));
     persona.update(
-        request.getPersonaNm(), request.getEmoji(), request.getUseGrok(),
+        request.getPersonaNm(), request.getEmoji(),
         request.getPersonaDesc(), request.getDisplayOrder(), request.getUseYn());
     return AiPersonaResponse.from(persona);
   }

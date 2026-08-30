@@ -10,7 +10,6 @@ public class AiPersonaResponse {
   private String personaId;
   private String personaNm;
   private String emoji;
-  private String useGrok;
   private String personaDesc;
   private int    displayOrder;
   private String useYn;
@@ -20,7 +19,6 @@ public class AiPersonaResponse {
         .personaId(e.getPersonaId())
         .personaNm(e.getPersonaNm())
         .emoji(e.getEmoji())
-        .useGrok(e.getUseGrok())
         .personaDesc(e.getPersonaDesc())
         .displayOrder(e.getDisplayOrder())
         .useYn(e.getUseYn())

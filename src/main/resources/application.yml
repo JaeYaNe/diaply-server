@@ -47,11 +47,6 @@ jwt:
   # 자동로그인: refresh 토큰 30일 sliding (사용 시 회전하며 연장)
   refresh-expiration-ms: ${JWT_REFRESH_EXPIRATION_MS:2592000000}
 
-grok:
-  api-key: ${GROK_API_KEY:none}
-  api-url: ${GROK_API_URL:https://api.x.ai/v1}
-  model: ${GROK_MODEL:grok-3}
-
 deepseek:
   api-key: ${DEEPSEEK_API_KEY:none}
   model: ${DEEPSEEK_MODEL:deepseek-chat}

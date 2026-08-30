@@ -1,9 +1,8 @@
 package com.diaply.ai.service;
 
-import com.diaply.ai.dto.GrokRequest;
-import com.diaply.ai.entity.AiPersonaEntity;
-import com.diaply.ai.entity.AiPromptTemplateEntity;
+import com.diaply.ai.dto.ChatRequest;
 import com.diaply.ai.guard.AiInputGuard;
+import com.diaply.ai.entity.AiPromptTemplateEntity;
 import com.diaply.ai.repository.AiPromptTemplateRepository;
 import com.diaply.common.exception.CustomException;
 import com.diaply.common.exception.ErrorCode;
@@ -31,22 +30,26 @@ import java.util.stream.Collectors;
 public class AiServiceImpl implements AiService {
 
   private static final int MAX_RESULT_LENGTH = 500;
+  private static final String PROVIDER = "deepseek";
 
-  private final WebClient grokClient;
+  // 429는 순간 레이트리밋, 402는 잔액 소진이다. 같은 차단으로 취급하면 스파이크 한 번에 기능이 죽는다.
+  private static final long RATE_LIMIT_BLOCK_MS = Duration.ofMinutes(10).toMillis();
+  private static final long BILLING_BLOCK_MS    = Duration.ofHours(6).toMillis();
+
   private final WebClient deepseekClient;
-  private final String grokModel;
   private final String deepseekModel;
-  private final boolean grokAvailable;
   private final boolean deepseekAvailable;
   private final AiInputGuard inputGuard;
   private final AiPersonaService aiPersonaService;
   private final AiPromptTemplateRepository templateRepository;
   private final VisualTemplateRepository visualTemplateRepository;
 
-  private volatile boolean grokQuotaExhausted     = false;
-  private volatile boolean deepseekQuotaExhausted = false;
+  private volatile long quotaBlockedUntil = 0L;
 
-  private static class QuotaExceededException extends RuntimeException {}
+  private static class QuotaExceededException extends RuntimeException {
+    private final long blockMs;
+    QuotaExceededException(long blockMs) { this.blockMs = blockMs; }
+  }
 
   private static WebClient buildClient(String baseUrl, String apiKey) {
     HttpClient httpClient = HttpClient.create()
@@ -64,9 +67,6 @@ public class AiServiceImpl implements AiService {
   }
 
   public AiServiceImpl(
-      @Value("${grok.api-key}")    String grokApiKey,
-      @Value("${grok.api-url}")    String grokApiUrl,
-      @Value("${grok.model}")      String grokModel,
       @Value("${deepseek.api-key}") String deepseekApiKey,
       @Value("${deepseek.model}")  String deepseekModel,
       AiInputGuard inputGuard,
@@ -74,21 +74,16 @@ public class AiServiceImpl implements AiService {
       AiPromptTemplateRepository templateRepository,
       VisualTemplateRepository visualTemplateRepository) {
 
-    this.grokModel                  = grokModel;
     this.deepseekModel              = deepseekModel;
-    this.grokAvailable              = !"none".equals(grokApiKey);
     this.deepseekAvailable          = !"none".equals(deepseekApiKey);
     this.inputGuard                 = inputGuard;
     this.aiPersonaService           = aiPersonaService;
     this.templateRepository         = templateRepository;
     this.visualTemplateRepository   = visualTemplateRepository;
 
-    this.grokClient = buildClient(grokApiUrl, grokApiKey);
     this.deepseekClient = buildClient("https://api.deepseek.com", deepseekApiKey);
 
-    log.info("AI 서비스 초기화 - Grok: {}, DeepSeek: {}",
-        grokAvailable ? "활성" : "비활성",
-        deepseekAvailable ? "활성" : "비활성");
+    log.info("AI 서비스 초기화 - DeepSeek: {}", deepseekAvailable ? "활성" : "비활성");
   }
 
   @Override
@@ -96,30 +91,10 @@ public class AiServiceImpl implements AiService {
     inputGuard.validate(diaryContent);
     String safeContent = inputGuard.sanitize(diaryContent);
 
-    AiPersonaEntity persona = aiPersonaService.findPersonaById(personaId);
-    String systemPrompt     = aiPersonaService.buildSystemPrompt(personaId);
-    String userMessage      = buildUserMessage(safeContent);
+    String systemPrompt = aiPersonaService.buildSystemPrompt(personaId);
+    String userMessage  = buildUserMessage(safeContent);
 
-    boolean preferGrok = persona.isUseGrok();
-
-    if (preferGrok) {
-      String result = tryGrok(safeContent, systemPrompt, userMessage, personaId);
-      if (result != null) return truncate(result);
-      result = tryDeepSeek(safeContent, systemPrompt, userMessage, personaId);
-      if (result != null) return truncate(result);
-    } else {
-      String result = tryDeepSeek(safeContent, systemPrompt, userMessage, personaId);
-      if (result != null) return truncate(result);
-      result = tryGrok(safeContent, systemPrompt, userMessage, personaId);
-      if (result != null) return truncate(result);
-    }
-
-    if ((!grokAvailable || grokQuotaExhausted) && (!deepseekAvailable || deepseekQuotaExhausted)) {
-      log.warn("AI 요청 실패 - 모든 provider 쿼터 소진 [{}]", personaId);
-      throw new CustomException(ErrorCode.AI_QUOTA_EXCEEDED);
-    }
-    log.error("AI 요청 실패 - 사용 가능한 provider 없음 [{}]", personaId);
-    throw new CustomException(ErrorCode.AI_REQUEST_FAILED);
+    return truncate(callWithQuotaGuard(deepseekModel, systemPrompt, userMessage, personaId));
   }
 
   @Override
@@ -134,27 +109,12 @@ public class AiServiceImpl implements AiService {
   public Map<String, String> generateReviewWithMeta(String diaryContent, String personaId) {
     inputGuard.validate(diaryContent);
     String safeContent  = inputGuard.sanitize(diaryContent);
-    AiPersonaEntity persona = aiPersonaService.findPersonaById(personaId);
     String systemPrompt = aiPersonaService.buildSystemPrompt(personaId);
     String userMessage  = buildUserMessage(safeContent);
-    boolean preferGrok  = persona.isUseGrok();
 
-    if (preferGrok) {
-      String result = tryGrok(safeContent, systemPrompt, userMessage, personaId);
-      if (result != null) return Map.of("result", truncate(result), "provider", "grok",
-          "systemPrompt", systemPrompt, "userMessage", userMessage);
-      result = tryDeepSeek(safeContent, systemPrompt, userMessage, personaId);
-      if (result != null) return Map.of("result", truncate(result), "provider", "deepseek",
-          "systemPrompt", systemPrompt, "userMessage", userMessage);
-    } else {
-      String result = tryDeepSeek(safeContent, systemPrompt, userMessage, personaId);
-      if (result != null) return Map.of("result", truncate(result), "provider", "deepseek",
-          "systemPrompt", systemPrompt, "userMessage", userMessage);
-      result = tryGrok(safeContent, systemPrompt, userMessage, personaId);
-      if (result != null) return Map.of("result", truncate(result), "provider", "grok",
-          "systemPrompt", systemPrompt, "userMessage", userMessage);
-    }
-    throw new CustomException(ErrorCode.AI_REQUEST_FAILED);
+    String result = callWithQuotaGuard(deepseekModel, systemPrompt, userMessage, personaId);
+    return Map.of("result", truncate(result), "provider", PROVIDER,
+        "systemPrompt", systemPrompt, "userMessage", userMessage);
   }
 
   @Override
@@ -165,37 +125,26 @@ public class AiServiceImpl implements AiService {
     String userMsg = tmpl.getAiPrompt().replace("{content}", diaryContent);
     String sysMsg  = "JSON만 반환하세요. 마크다운 코드블록 없이. 다른 텍스트 없이.";
 
-    boolean useGrok = tmpl.getAiModel().startsWith("grok");
-    WebClient client = useGrok ? grokClient : deepseekClient;
-    String   model   = useGrok ? grokModel  : deepseekModel;
-
     try {
-      return callChunkApi(client, model, sysMsg, userMsg);
+      return callChunkApi(tmpl.getAiModel(), sysMsg, userMsg);
     } catch (Exception e) {
-      // 주 모델 실패 시 대체 모델로 재시도
-      try {
-        WebClient alt = useGrok ? deepseekClient : grokClient;
-        String altModel = useGrok ? deepseekModel : grokModel;
-        return callChunkApi(alt, altModel, sysMsg, userMsg);
-      } catch (Exception ex) {
-        log.error("템플릿 청킹 실패 [{}]: {}", tmplKey, ex.getMessage());
-        throw new CustomException(ErrorCode.AI_REQUEST_FAILED);
-      }
+      log.error("템플릿 청킹 실패 [{}]: {}", tmplKey, e.getMessage());
+      throw new CustomException(ErrorCode.AI_REQUEST_FAILED);
     }
   }
 
-  private String callChunkApi(WebClient client, String model, String systemPrompt, String userMessage) {
-    GrokRequest request = GrokRequest.builder()
+  private String callChunkApi(String model, String systemPrompt, String userMessage) {
+    ChatRequest request = ChatRequest.builder()
         .model(model)
         .messages(List.of(
-            GrokRequest.Message.builder().role("system").content(systemPrompt).build(),
-            GrokRequest.Message.builder().role("user").content(userMessage).build()
+            ChatRequest.Message.builder().role("system").content(systemPrompt).build(),
+            ChatRequest.Message.builder().role("user").content(userMessage).build()
         ))
         .max_tokens(800)
         .temperature(0.2)
         .build();
 
-    Map<?, ?> response = client.post()
+    Map<?, ?> response = deepseekClient.post()
         .uri("/chat/completions")
         .bodyValue(request)
         .retrieve()
@@ -225,31 +174,30 @@ public class AiServiceImpl implements AiService {
     return wrapper.replace("{content}", content);
   }
 
-  private String tryGrok(String content, String systemPrompt, String userMessage, String personaId) {
-    if (!grokAvailable || grokQuotaExhausted) return null;
-    try {
-      return callApi(grokClient, grokModel, systemPrompt, userMessage);
-    } catch (QuotaExceededException e) {
-      grokQuotaExhausted = true;
-      log.warn("Grok 쿼터 소진 - DeepSeek으로 전환");
-      return null;
-    } catch (Exception e) {
-      log.error("Grok 호출 오류 [{}]: {}", personaId, e.getMessage());
-      return null;
+  /**
+   * 폴백 대상이 없는 단일 provider 구성이므로, 차단 상태를 먼저 확인하고 호출한다.
+   */
+  private String callWithQuotaGuard(String model, String systemPrompt, String userMessage, String personaId) {
+    if (!deepseekAvailable) {
+      log.error("AI 요청 실패 - 사용 가능한 provider 없음 [{}]", personaId);
+      throw new CustomException(ErrorCode.AI_REQUEST_FAILED);
     }
-  }
+    if (System.currentTimeMillis() < quotaBlockedUntil) {
+      log.warn("AI 요청 차단 - 쿼터 차단 유지 중 [{}]", personaId);
+      throw new CustomException(ErrorCode.AI_QUOTA_EXCEEDED);
+    }
 
-  private String tryDeepSeek(String content, String systemPrompt, String userMessage, String personaId) {
-    if (!deepseekAvailable || deepseekQuotaExhausted) return null;
     try {
-      return callApi(deepseekClient, deepseekModel, systemPrompt, userMessage);
+      return callApi(model, systemPrompt, userMessage);
     } catch (QuotaExceededException e) {
-      deepseekQuotaExhausted = true;
-      log.warn("DeepSeek 쿼터 소진 - Grok으로 전환");
-      return null;
+      quotaBlockedUntil = System.currentTimeMillis() + e.blockMs;
+      log.warn("DeepSeek 쿼터 소진 - {}분간 호출 차단", e.blockMs / 60000);
+      throw new CustomException(ErrorCode.AI_QUOTA_EXCEEDED);
+    } catch (CustomException e) {
+      throw e;
     } catch (Exception e) {
       log.error("DeepSeek 호출 오류 [{}]: {}", personaId, e.getMessage());
-      return null;
+      throw new CustomException(ErrorCode.AI_REQUEST_FAILED);
     }
   }
 
@@ -259,19 +207,19 @@ public class AiServiceImpl implements AiService {
     return trimmed.length() <= MAX_RESULT_LENGTH ? trimmed : trimmed.substring(0, MAX_RESULT_LENGTH);
   }
 
-  private String callApi(WebClient client, String model, String systemPrompt, String userMessage) {
-    GrokRequest request = GrokRequest.builder()
+  private String callApi(String model, String systemPrompt, String userMessage) {
+    ChatRequest request = ChatRequest.builder()
         .model(model)
         .messages(List.of(
-            GrokRequest.Message.builder().role("system").content(systemPrompt).build(),
-            GrokRequest.Message.builder().role("user").content(userMessage).build()
+            ChatRequest.Message.builder().role("system").content(systemPrompt).build(),
+            ChatRequest.Message.builder().role("user").content(userMessage).build()
         ))
         .max_tokens(500)
         .temperature(0.7)
         .build();
 
     try {
-      Map<?, ?> response = client.post()
+      Map<?, ?> response = deepseekClient.post()
           .uri("/chat/completions")
           .bodyValue(request)
           .retrieve()
@@ -288,9 +236,8 @@ public class AiServiceImpl implements AiService {
       throw new CustomException(ErrorCode.AI_REQUEST_FAILED);
     } catch (WebClientResponseException e) {
       int status = e.getStatusCode().value();
-      if (status == 429 || status == 402) {
-        throw new QuotaExceededException();
-      }
+      if (status == 429) throw new QuotaExceededException(RATE_LIMIT_BLOCK_MS);
+      if (status == 402) throw new QuotaExceededException(BILLING_BLOCK_MS);
       throw e;
     }
   }

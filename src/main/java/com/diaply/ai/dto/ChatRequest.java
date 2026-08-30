@@ -7,7 +7,7 @@ import java.util.List;
 
 @Getter
 @Builder
-public class GrokRequest {
+public class ChatRequest {
 
   private String model;
   private List<Message> messages;

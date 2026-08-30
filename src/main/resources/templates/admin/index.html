@@ -167,7 +167,6 @@
               <select id="vt-model"
                 class="w-full px-3 py-2.5 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-red-500">
                 <option value="deepseek-chat">DeepSeek</option>
-                <option value="grok-3">Grok (xAI)</option>
               </select>
             </div>
             <div>
@@ -471,15 +470,7 @@
           </div>
         </div>
 
-        <div class="grid grid-cols-3 gap-2">
-          <div>
-            <label class="block text-xs font-semibold text-slate-400 dark:text-slate-500 uppercase tracking-wider mb-1.5">LLM 모델</label>
-            <select id="p-grok"
-              class="w-full px-3 py-2.5 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-red-500">
-              <option value="N">DeepSeek</option>
-              <option value="Y">Grok (xAI)</option>
-            </select>
-          </div>
+        <div class="grid grid-cols-2 gap-2">
           <div>
             <label class="block text-xs font-semibold text-slate-400 dark:text-slate-500 uppercase tracking-wider mb-1.5">정렬순서</label>
             <input id="p-order" type="number" value="99"
@@ -622,7 +613,7 @@
 <div style="display:none">
   <div id="pstore-meta">
     <div th:each="p : ${personas}"
-         th:attr="data-id=${p.personaId}, data-nm=${p.personaNm}, data-emoji=${p.emoji}, data-grok=${p.useGrok}, data-order=${p.displayOrder}, data-useyn=${p.useYn}"></div>
+         th:attr="data-id=${p.personaId}, data-nm=${p.personaNm}, data-emoji=${p.emoji}, data-order=${p.displayOrder}, data-useyn=${p.useYn}"></div>
   </div>
   <div id="pstore-descs">
     <textarea th:each="p : ${personas}" th:id="'pdesc-' + ${p.personaId}" th:text="${p.personaDesc}"></textarea>
@@ -655,7 +646,7 @@ const PMETA = {};
 const TMETA = {};
 function loadStores() {
   document.querySelectorAll('#pstore-meta > div[data-id]').forEach(el => {
-    PMETA[el.dataset.id] = { nm: el.dataset.nm, emoji: el.dataset.emoji, grok: el.dataset.grok, order: el.dataset.order, useyn: el.dataset.useyn };
+    PMETA[el.dataset.id] = { nm: el.dataset.nm, emoji: el.dataset.emoji, order: el.dataset.order, useyn: el.dataset.useyn };
   });
   document.querySelectorAll('#tstore-meta > div[data-id]').forEach(el => {
     TMETA[el.dataset.id] = { nm: el.dataset.nm, useyn: el.dataset.useyn };
@@ -686,13 +677,12 @@ function onPersonaChange(val) {
 
   if (isNew) {
     ['p-id','p-nm','p-emoji','p-desc'].forEach(id => { const el=$(id); if(el) el.value=''; });
-    $('p-grok').value = 'N'; $('p-order').value = '99'; $('p-useyn').value = 'Y';
+    $('p-order').value = '99'; $('p-useyn').value = 'Y';
     $('selectedBadge').textContent = '';
   } else {
     const m = PMETA[val] || {};
     $('p-nm').value    = m.nm    || '';
     $('p-emoji').value = m.emoji || '';
-    $('p-grok').value  = m.grok  || 'N';
     $('p-order').value = m.order || '99';
     $('p-useyn').value = m.useyn || 'Y';
     const descEl = $('pdesc-' + val);
@@ -712,12 +702,12 @@ async function createPersona() {
   if (!id) { toast('ID를 입력하세요', 'error'); return; }
   if (!nm) { toast('이름을 입력하세요', 'error'); return; }
   const body = { personaId: id, personaNm: nm, emoji: $('p-emoji').value.trim()||'🤖',
-    useGrok: $('p-grok').value, personaDesc: $('p-desc').value,
+    personaDesc: $('p-desc').value,
     displayOrder: parseInt($('p-order').value)||99, useYn: $('p-useyn').value };
   const r = await fetch('/admin/api/personas', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body) });
   if (!r.ok) { toast('생성 실패', 'error'); return; }
   toast('페르소나 생성 완료');
-  PMETA[id] = { nm, emoji: body.emoji, grok: body.useGrok, order: body.displayOrder, useyn: body.useYn };
+  PMETA[id] = { nm, emoji: body.emoji, order: body.displayOrder, useyn: body.useYn };
   const ta = document.createElement('textarea'); ta.id = 'pdesc-' + id; ta.value = body.personaDesc;
   $('pstore-descs').appendChild(ta);
   const sel = $('personaSelect');
@@ -728,12 +718,12 @@ async function createPersona() {
 async function savePersona() {
   if (!currentPid) return;
   const body = { personaNm: $('p-nm').value, emoji: $('p-emoji').value,
-    useGrok: $('p-grok').value, personaDesc: $('p-desc').value,
+    personaDesc: $('p-desc').value,
     displayOrder: parseInt($('p-order').value), useYn: $('p-useyn').value };
   const r = await fetch('/admin/api/personas/'+currentPid, { method:'PUT', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body) });
   if (!r.ok) { toast('저장 실패', 'error'); return; }
   toast('저장 완료');
-  const m = PMETA[currentPid]; if (m) { m.nm = body.personaNm; m.emoji = body.emoji; m.grok = body.useGrok; }
+  const m = PMETA[currentPid]; if (m) { m.nm = body.personaNm; m.emoji = body.emoji; }
   const descEl = $('pdesc-'+currentPid); if (descEl) descEl.value = body.personaDesc;
   const sel = $('personaSelect');
   for (const o of sel.options) { if (o.value === currentPid) { o.textContent = `${body.emoji} ${body.personaNm}`; break; } }
@@ -823,7 +813,7 @@ function showResult(d, showLlm) {
   if (d.provider) {
     const el = $('rProvider');
     el.textContent = d.provider.toUpperCase();
-    el.className = `px-2 py-0.5 rounded text-xs font-bold text-white ${d.provider==='grok'?'bg-violet-600':'bg-sky-600'}`;
+    el.className = 'px-2 py-0.5 rounded text-xs font-bold text-white bg-sky-600';
     $('statusBar').classList.remove('hidden');
   }
   $('rElapsed').textContent = d.elapsedMs ? d.elapsedMs+' ms' : '';
