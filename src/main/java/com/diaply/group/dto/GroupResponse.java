@@ -23,10 +23,12 @@ public class GroupResponse {
   private String groupIcon;
   private String groupImageUrl;
   private String myRole;
+  // 그룹에 1명 이상 쓴 날이 끊기지 않고 이어진 일수. 0이면 연속 아님.
+  private int streakDays;
 
   public static GroupResponse from(Group group, long memberCount, long todayDiaryCount,
       String latestDiaryTitle, String latestDiaryContent, List<String> nonWriterNames,
-      String groupImageUrl, String myRole) {
+      String groupImageUrl, String myRole, int streakDays) {
     return GroupResponse.builder()
         .groupId(group.getId())
         .groupNm(group.getGroupNm())
@@ -40,10 +42,11 @@ public class GroupResponse {
         .groupIcon(group.getGroupIcon())
         .groupImageUrl(groupImageUrl)
         .myRole(myRole)
+        .streakDays(streakDays)
         .build();
   }
 
   public static GroupResponse from(Group group) {
-    return from(group, 0, 0, null, null, List.of(), null, null);
+    return from(group, 0, 0, null, null, List.of(), null, null, 0);
   }
 }

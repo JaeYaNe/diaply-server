@@ -42,6 +42,10 @@ import java.util.stream.Collectors;
 @Transactional(readOnly = true)
 public class GroupServiceImpl implements GroupService {
 
+  // 연속일수 집계 조회 범위. 이보다 긴 연속은 자르되 쿼리는 유한하게 둔다.
+  private static final int STREAK_LOOKBACK_DAYS = 400;
+
+
   private static final Map<String, String> ALLOWED_TYPES = Map.of(
       "image/jpeg", "jpg",
       "image/png",  "png",
@@ -153,6 +157,14 @@ public class GroupServiceImpl implements GroupService {
         memberRepository.findAllById(allNonWriterIds).stream()
             .collect(Collectors.toMap(Member::getId, Member::getNickNm));
 
+    // 배치 7: 연속 기록일수 (그룹별 작성일 집계)
+    LocalDate streakFrom = LocalDate.now().minusDays(STREAK_LOOKBACK_DAYS);
+    Map<String, List<LocalDate>> writeDatesByGroup = groupIds.isEmpty() ? Map.of() :
+        diaryRepository.findWriteDatesPerGroupSince(groupIds, streakFrom).stream()
+            .collect(Collectors.groupingBy(DiaryRepository.GroupWriteDate::getGroupId,
+                Collectors.mapping(DiaryRepository.GroupWriteDate::getRegisterDate,
+                    Collectors.toList())));
+
     // 배치 6: 그룹 이미지
     Set<String> groupFileIds = groupMap.values().stream()
         .map(Group::getFileId).filter(Objects::nonNull).collect(Collectors.toSet());
@@ -179,10 +191,13 @@ public class GroupServiceImpl implements GroupService {
           Diary latest = latestByGroup.get(gId);
           String groupImageUrl = group.getFileId() != null ? groupImageMap.get(group.getFileId()) : null;
 
+          int streakDays = GroupStreakCalculator.calculate(
+              writeDatesByGroup.getOrDefault(gId, List.of()), LocalDate.now());
+
           return GroupResponse.from(group, (long) members.size(), (long) todayWriters.size(),
               latest != null ? latest.getTitle() : null,
               latest != null ? latest.getContent() : null,
-              nonWriterNames, groupImageUrl, myRoleMap.get(gId));
+              nonWriterNames, groupImageUrl, myRoleMap.get(gId), streakDays);
         })
         .filter(Objects::nonNull)
         .collect(Collectors.toList());
@@ -380,8 +395,15 @@ public class GroupServiceImpl implements GroupService {
             .map(GroupMember::getRole).orElse(null)
         : null;
 
+    LocalDate today = LocalDate.now();
+    int streakDays = GroupStreakCalculator.calculate(
+        diaryRepository.findWriteDatesPerGroupSince(
+                List.of(group.getId()), today.minusDays(STREAK_LOOKBACK_DAYS))
+            .stream().map(DiaryRepository.GroupWriteDate::getRegisterDate).toList(),
+        today);
+
     return GroupResponse.from(group, memberCount, todayDiaryCount,
-        latestTitle, latestContent, nonWriterNames, groupImageUrl, myRole);
+        latestTitle, latestContent, nonWriterNames, groupImageUrl, myRole, streakDays);
   }
 
   private String resolveProfileImageUrl(Member member) {

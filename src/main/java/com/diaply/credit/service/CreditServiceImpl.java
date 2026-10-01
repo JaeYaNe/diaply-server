@@ -68,7 +68,8 @@ public class CreditServiceImpl implements CreditService {
   @Override
   public CreditBalanceResponse getBalance(String userId) {
     CreditAccount account = getOrCreate(userId);
-    int streak = account.getStreakDays();
+    int streak = CreditStreak.effective(
+        account.getStreakDays(), account.getLastEarnDt(), LocalDate.now());
 
     int nextBonusAt;
     long nextBonusAmount;

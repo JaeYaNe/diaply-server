@@ -32,6 +32,17 @@ public interface DiaryRepository extends JpaRepository<Diary, String> {
   @Query(value = "SELECT DISTINCT ON (d.group_id) d.* FROM tb_diary d WHERE d.group_id IN :groupIds AND d.del_yn = 'N' ORDER BY d.group_id, d.register_date DESC", nativeQuery = true)
   List<Diary> findLatestPerGroup(@Param("groupIds") List<String> groupIds);
 
+  // 연속 기록일수 집계용. 같은 날 여러 명이 써도 하루로 접는다.
+  @Query("SELECT DISTINCT d.groupId AS groupId, d.registerDate AS registerDate FROM Diary d "
+      + "WHERE d.groupId IN :groupIds AND d.delYn = 'N' AND d.registerDate >= :from")
+  List<GroupWriteDate> findWriteDatesPerGroupSince(
+      @Param("groupIds") List<String> groupIds, @Param("from") LocalDate from);
+
+  interface GroupWriteDate {
+    String getGroupId();
+    LocalDate getRegisterDate();
+  }
+
   List<Diary> findByGroupIdAndRegisterDateBetweenAndDelYnOrderByRegisterDateAsc(
       String groupId, LocalDate from, LocalDate to, String delYn);
 
