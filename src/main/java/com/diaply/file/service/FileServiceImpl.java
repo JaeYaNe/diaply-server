@@ -3,7 +3,7 @@ package com.diaply.file.service;
 import com.diaply.common.exception.CustomException;
 import com.diaply.common.exception.ErrorCode;
 import com.diaply.common.util.IdGenerator;
-import com.diaply.file.client.S3StorageClient;
+import com.diaply.file.client.SupabaseStorageClient;
 import com.diaply.file.dto.FileResponse;
 import com.diaply.file.entity.FileGroup;
 import com.diaply.file.entity.FileInfo;
@@ -31,7 +31,7 @@ public class FileServiceImpl implements FileService {
 
   private final FileGroupRepository fileGroupRepository;
   private final FileInfoRepository  fileInfoRepository;
-  private final S3StorageClient storageClient;
+  private final SupabaseStorageClient storageClient;
 
   @Override
   @Transactional
