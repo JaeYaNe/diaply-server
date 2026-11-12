@@ -3,4 +3,4 @@
 -- 2026-11-04 운영 DB 에 psql 로 먼저 적용했다. ENABLE 은 재실행해도 안전하다.
 
 ALTER TABLE public.tb_ai_call_log ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.flyway_schema_history ENABLE ROW LEVEL SECURITY;
+-- flyway_schema_history 는 여기서 바꾸지 않는다: 마이그레이션 중 Flyway 가 이 테이블을 잡고 있어 ALTER 가 statement timeout 까지 대기한다(2026-11-12). psql 로 적용 완료.
