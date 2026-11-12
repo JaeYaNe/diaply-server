@@ -87,7 +87,8 @@ admin:
 
 server:
   port: ${SERVER_PORT:8080}
-  # nginx가 TLS 종료 후 X-Forwarded-Proto를 전달 → Spring이 HTTPS로 인식(HSTS 헤더 적용에 필요)
+  # 프록시(Cloudflare Tunnel)가 넘긴 X-Forwarded-Proto 로 HTTPS 인식(HSTS 헤더에 필요).
+  # 클라이언트 IP 는 X-Forwarded-For(위조 가능)가 아니라 ClientIpFilter 가 CF-Connecting-IP 로 정한다.
   forward-headers-strategy: framework
   servlet:
     session:
