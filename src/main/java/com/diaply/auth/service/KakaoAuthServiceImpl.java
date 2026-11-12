@@ -1,9 +1,6 @@
 package com.diaply.auth.service;
 
 import com.diaply.auth.dto.TokenResponse;
-import com.diaply.auth.entity.RefreshToken;
-import com.diaply.auth.jwt.JwtTokenProvider;
-import com.diaply.auth.repository.RefreshTokenRepository;
 import com.diaply.common.exception.CustomException;
 import com.diaply.common.exception.ErrorCode;
 import com.diaply.common.util.IdGenerator;
@@ -20,10 +17,6 @@ import org.springframework.util.MultiValueMap;
 import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestTemplate;
 
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
-import java.time.LocalDateTime;
 import java.util.Map;
 
 @Slf4j
@@ -33,8 +26,7 @@ import java.util.Map;
 public class KakaoAuthServiceImpl implements KakaoAuthService {
 
   private final MemberRepository memberRepository;
-  private final JwtTokenProvider jwtTokenProvider;
-  private final RefreshTokenRepository refreshTokenRepository;
+  private final AuthService authService;
   private final RestTemplate restTemplate;
 
   @Value("${kakao.client-id}")
@@ -46,19 +38,19 @@ public class KakaoAuthServiceImpl implements KakaoAuthService {
   @Value("${kakao.app-id:}")
   private String appId;
 
-  @Value("${jwt.refresh-expiration-ms}")
-  private long refreshExpirationMs;
-
   @Override
   public TokenResponse kakaoLogin(String code, String redirectUri) {
-    String kakaoAccessToken = fetchKakaoToken(code, redirectUri);
-    return kakaoLoginWithToken(kakaoAccessToken);
+    // 우리 client_id 로 직접 교환한 토큰이라 app_id 검증이 필요 없다.
+    return loginWithVerifiedToken(fetchKakaoToken(code, redirectUri));
   }
 
   @Override
   public TokenResponse kakaoLoginWithToken(String kakaoAccessToken) {
     validateTokenAppId(kakaoAccessToken);
+    return loginWithVerifiedToken(kakaoAccessToken);
+  }
 
+  private TokenResponse loginWithVerifiedToken(String kakaoAccessToken) {
     Map<String, Object> userInfo = fetchKakaoUserInfo(kakaoAccessToken);
 
     String kakaoId = String.valueOf(userInfo.get("id"));
@@ -81,7 +73,7 @@ public class KakaoAuthServiceImpl implements KakaoAuthService {
     // 재로그인 시 이메일·프로필 이미지 최신 동기화
     member.updateSocialProfile(email, profileImageUrl);
 
-    return buildTokenResponse(member);
+    return authService.issueTokens(member);
   }
 
   private Member createKakaoMember(String loginId, String nickNm, String profileImageUrl, String email) {
@@ -134,18 +126,21 @@ public class KakaoAuthServiceImpl implements KakaoAuthService {
           e.getStatusCode(),
           e.getResponseBodyAsString(java.nio.charset.StandardCharsets.UTF_8),
           e.getResponseHeaders());
-      throw new RuntimeException("카카오 인증 실패");
+      // 만료·재사용된 code 는 사용자 쪽 문제다. 500 이면 서버 장애로 읽힌다.
+      throw new CustomException(ErrorCode.INVALID_TOKEN);
     } catch (Exception e) {
       log.error("카카오 토큰 요청 예외: {}", e.getMessage(), e);
       throw new RuntimeException("카카오 인증 실패");
     }
   }
 
-  // 토큰 발급 앱 검증(구글 aud 검증과 대칭). kakao.app-id 미설정 시 기존 배포 호환을 위해 스킵.
+  // 앱이 보낸 토큰이 우리 앱에서 발급됐는지 본다(구글 aud 검증과 대칭).
+  // 값이 없을 때 건너뛰면 다른 카카오 앱이 받은 토큰으로 남의 계정에 들어올 수 있다.
   @SuppressWarnings("unchecked")
   private void validateTokenAppId(String kakaoAccessToken) {
     if (appId.isBlank()) {
-      return;
+      log.error("kakao.app-id(KAKAO_APP_ID) 미설정 - 모바일 카카오 로그인을 거절한다");
+      throw new CustomException(ErrorCode.INVALID_TOKEN);
     }
 
     HttpHeaders headers = new HttpHeaders();
@@ -188,41 +183,6 @@ public class KakaoAuthServiceImpl implements KakaoAuthService {
     } catch (HttpClientErrorException e) {
       log.warn("카카오 사용자 정보 조회 실패 [{}]", e.getStatusCode());
       throw new CustomException(ErrorCode.INVALID_TOKEN);
-    }
-  }
-
-  private TokenResponse buildTokenResponse(Member member) {
-    String accessToken  = jwtTokenProvider.generateAccessToken(member.getId(), member.getLoginId());
-    String refreshToken = jwtTokenProvider.generateRefreshToken(member.getId(), member.getLoginId());
-    LocalDateTime expiresAt = LocalDateTime.now().plusSeconds(refreshExpirationMs / 1000);
-
-    RefreshToken entity = refreshTokenRepository.findById(member.getId())
-        .map(rt -> { rt.rotate(hash(refreshToken), expiresAt); return rt; })
-        .orElseGet(() -> RefreshToken.builder()
-            .userId(member.getId())
-            .tokenHash(hash(refreshToken))
-            .expiresAt(expiresAt)
-            .build());
-
-    refreshTokenRepository.save(entity);
-
-    return TokenResponse.builder()
-        .accessToken(accessToken)
-        .refreshToken(refreshToken)
-        .userId(member.getId())
-        .nickNm(member.getNickNm())
-        .build();
-  }
-
-  private String hash(String token) {
-    try {
-      MessageDigest md = MessageDigest.getInstance("SHA-256");
-      byte[] bytes = md.digest(token.getBytes(StandardCharsets.UTF_8));
-      StringBuilder sb = new StringBuilder();
-      for (byte b : bytes) sb.append(String.format("%02x", b));
-      return sb.toString();
-    } catch (NoSuchAlgorithmException e) {
-      throw new RuntimeException("SHA-256 unavailable", e);
     }
   }
 }

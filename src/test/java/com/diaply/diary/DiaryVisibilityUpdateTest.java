@@ -76,6 +76,7 @@ class DiaryVisibilityUpdateTest {
   void 비공개_일기를_해당일_일기가_이미_있는_그룹으로_이동하면_예외() {
     Diary d = diary("user-1", null);
     given(diaryRepository.findById("diary-1")).willReturn(Optional.of(d));
+    given(groupMemberRepository.existsByIdGroupIdAndIdUserIdAndDelYn("group-1", "user-1", "N")).willReturn(true);
     given(diaryRepository.existsByUserIdAndGroupIdAndRegisterDateAndDelYn(
         eq("user-1"), eq("group-1"), any(), eq("N"))).willReturn(true);
 
@@ -88,6 +89,7 @@ class DiaryVisibilityUpdateTest {
   void 충돌_없으면_비공개에서_그룹_공유로_변경된다() {
     Diary d = diary("user-1", null);
     given(diaryRepository.findById("diary-1")).willReturn(Optional.of(d));
+    given(groupMemberRepository.existsByIdGroupIdAndIdUserIdAndDelYn("group-1", "user-1", "N")).willReturn(true);
     given(diaryRepository.existsByUserIdAndGroupIdAndRegisterDateAndDelYn(
         eq("user-1"), eq("group-1"), any(), eq("N"))).willReturn(false);
     stubResponseLoad();

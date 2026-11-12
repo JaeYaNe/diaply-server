@@ -16,6 +16,8 @@ import com.diaply.notification.entity.Notification;
 import com.diaply.notification.entity.NotificationSetting;
 import com.diaply.notification.repository.NotificationRepository;
 import com.diaply.notification.repository.NotificationSettingRepository;
+import com.github.benmanes.caffeine.cache.Cache;
+import com.github.benmanes.caffeine.cache.Caffeine;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -24,6 +26,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import org.springframework.data.domain.PageRequest;
 
+import java.time.Duration;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Set;
@@ -41,6 +44,12 @@ public class NotificationServiceImpl implements NotificationService {
   private final DiaryRepository diaryRepository;
   private final MemberRepository memberRepository;
   private final FcmService fcmService;
+
+  // shortcut: 서버 메모리라 재시작하면 초기화된다. API 인스턴스가 2대 이상이면 DB 로 옮긴다.
+  private final Cache<String, Boolean> pokedToday = Caffeine.newBuilder()
+      .expireAfterWrite(Duration.ofDays(1))
+      .maximumSize(10_000)
+      .build();
 
   @Override
   @Transactional(propagation = Propagation.REQUIRES_NEW)
@@ -70,6 +79,15 @@ public class NotificationServiceImpl implements NotificationService {
   @Override
   @Transactional
   public void pokeGroup(String senderId, String groupId) {
+    if (!groupMemberRepository.existsByIdGroupIdAndIdUserIdAndDelYn(groupId, senderId, "N")) {
+      throw new CustomException(ErrorCode.GROUP_ACCESS_DENIED);
+    }
+    // 보낸 사람·그룹마다 하루 1회. 반복 클릭이 멤버마다 푸시를 그만큼 보낸다.
+    String key = senderId + ":" + groupId + ":" + LocalDate.now();
+    if (pokedToday.asMap().putIfAbsent(key, Boolean.TRUE) != null) {
+      throw new CustomException(ErrorCode.POKE_ALREADY_SENT);
+    }
+
     String senderNick = getNickNm(senderId);
     String content = senderNick + "님이 콕 찔렀습니다. ✏️";
 

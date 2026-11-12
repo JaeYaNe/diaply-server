@@ -8,10 +8,9 @@ import com.diaply.common.exception.CustomException;
 import com.diaply.common.exception.ErrorCode;
 import com.diaply.common.util.IdGenerator;
 import com.diaply.diary.entity.Diary;
-import com.diaply.diary.repository.DiaryRepository;
+import com.diaply.diary.service.DiaryService;
 import com.diaply.file.entity.FileInfo;
 import com.diaply.file.repository.FileInfoRepository;
-import com.diaply.group.repository.GroupMemberRepository;
 import com.diaply.member.entity.Member;
 import com.diaply.member.service.ProfileImageResolver;
 import com.diaply.member.repository.MemberRepository;
@@ -32,8 +31,7 @@ import java.util.stream.Collectors;
 public class CommentServiceImpl implements CommentService {
 
   private final CommentRepository commentRepository;
-  private final DiaryRepository diaryRepository;
-  private final GroupMemberRepository groupMemberRepository;
+  private final DiaryService diaryService;
   private final MemberRepository memberRepository;
   private final FileInfoRepository fileInfoRepository;
   private final NotificationService notificationService;
@@ -41,16 +39,7 @@ public class CommentServiceImpl implements CommentService {
   @Override
   @Transactional
   public CommentResponse addComment(String userId, String diaryId, CommentRequest request) {
-    Diary diary = diaryRepository.findById(diaryId)
-        .orElseThrow(() -> new CustomException(ErrorCode.DIARY_NOT_FOUND));
-
-    // 본인 일기이거나 같은 그룹 멤버만 댓글 가능
-    if (!diary.getUserId().equals(userId)) {
-      if (diary.getGroupId() == null ||
-          !groupMemberRepository.existsByIdGroupIdAndIdUserIdAndDelYn(diary.getGroupId(), userId, "N")) {
-        throw new CustomException(ErrorCode.DIARY_ACCESS_DENIED);
-      }
-    }
+    Diary diary = diaryService.getReadableDiary(userId, diaryId);
 
     Comment comment = Comment.builder()
         .id(IdGenerator.generate())
@@ -84,15 +73,11 @@ public class CommentServiceImpl implements CommentService {
 
   @Override
   public List<CommentResponse> getComments(String userId, String diaryId) {
+    diaryService.getReadableDiary(userId, diaryId);
     List<Comment> comments = commentRepository.findByDiaryIdAndDelYnOrderByRegisterDateAsc(diaryId, "N");
-    Map<String, Member> memberMap = comments.stream()
-        .map(Comment::getUserId)
-        .distinct()
-        .collect(Collectors.toMap(
-            uid -> uid,
-            uid -> memberRepository.findById(uid).orElse(null),
-            (a, b) -> a
-        ));
+    List<String> userIds = comments.stream().map(Comment::getUserId).distinct().toList();
+    Map<String, Member> memberMap = memberRepository.findAllById(userIds).stream()
+        .collect(Collectors.toMap(Member::getId, m -> m));
     return comments.stream()
         .map(c -> {
           Member m = memberMap.get(c.getUserId());

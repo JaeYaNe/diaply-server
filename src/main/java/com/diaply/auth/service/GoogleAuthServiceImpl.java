@@ -1,9 +1,6 @@
 package com.diaply.auth.service;
 
 import com.diaply.auth.dto.TokenResponse;
-import com.diaply.auth.entity.RefreshToken;
-import com.diaply.auth.jwt.JwtTokenProvider;
-import com.diaply.auth.repository.RefreshTokenRepository;
 import com.diaply.common.exception.CustomException;
 import com.diaply.common.exception.ErrorCode;
 import com.diaply.common.util.IdGenerator;
@@ -21,9 +18,6 @@ import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestTemplate;
 
 import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
-import java.time.LocalDateTime;
 import java.util.Map;
 
 @Slf4j
@@ -33,8 +27,7 @@ import java.util.Map;
 public class GoogleAuthServiceImpl implements GoogleAuthService {
 
   private final MemberRepository memberRepository;
-  private final JwtTokenProvider jwtTokenProvider;
-  private final RefreshTokenRepository refreshTokenRepository;
+  private final AuthService authService;
   private final RestTemplate restTemplate;
 
   @Value("${google.client-id}")
@@ -45,9 +38,6 @@ public class GoogleAuthServiceImpl implements GoogleAuthService {
 
   @Value("${google.android-client-id:}")
   private String androidClientId;
-
-  @Value("${jwt.refresh-expiration-ms}")
-  private long refreshExpirationMs;
 
   @Override
   public TokenResponse googleLogin(String code, String redirectUri) {
@@ -83,7 +73,7 @@ public class GoogleAuthServiceImpl implements GoogleAuthService {
     // 재로그인 시 이메일/프로필 최신 동기화
     member.updateSocialProfile(email, profileImageUrl);
 
-    return buildTokenResponse(member);
+    return authService.issueTokens(member);
   }
 
   private Member createGoogleMember(String loginId, String nickNm, String profileImageUrl, String email) {
@@ -135,7 +125,8 @@ public class GoogleAuthServiceImpl implements GoogleAuthService {
       log.error("구글 토큰 교환 실패 [{}] body=[{}]",
           e.getStatusCode(),
           e.getResponseBodyAsString(StandardCharsets.UTF_8));
-      throw new RuntimeException("구글 인증 실패");
+      // 만료·재사용된 code 는 사용자 쪽 문제다. 500 이면 서버 장애로 읽힌다.
+      throw new CustomException(ErrorCode.INVALID_TOKEN);
     } catch (Exception e) {
       log.error("구글 토큰 요청 예외: {}", e.getMessage(), e);
       throw new RuntimeException("구글 인증 실패");
@@ -147,14 +138,18 @@ public class GoogleAuthServiceImpl implements GoogleAuthService {
     HttpHeaders headers = new HttpHeaders();
     headers.setBearerAuth(googleAccessToken);
 
-    ResponseEntity<Map> response = restTemplate.exchange(
-        "https://www.googleapis.com/oauth2/v2/userinfo",
-        HttpMethod.GET,
-        new HttpEntity<>(headers),
-        Map.class
-    );
-
-    return response.getBody();
+    try {
+      ResponseEntity<Map> response = restTemplate.exchange(
+          "https://www.googleapis.com/oauth2/v2/userinfo",
+          HttpMethod.GET,
+          new HttpEntity<>(headers),
+          Map.class
+      );
+      return response.getBody();
+    } catch (HttpClientErrorException e) {
+      log.warn("구글 사용자 정보 조회 실패 [{}]", e.getStatusCode());
+      throw new CustomException(ErrorCode.INVALID_TOKEN);
+    }
   }
 
   @SuppressWarnings("unchecked")
@@ -168,41 +163,6 @@ public class GoogleAuthServiceImpl implements GoogleAuthService {
     } catch (HttpClientErrorException e) {
       log.warn("구글 idToken 검증 실패 [{}]", e.getStatusCode());
       throw new CustomException(ErrorCode.INVALID_TOKEN);
-    }
-  }
-
-  private TokenResponse buildTokenResponse(Member member) {
-    String accessToken = jwtTokenProvider.generateAccessToken(member.getId(), member.getLoginId());
-    String refreshToken = jwtTokenProvider.generateRefreshToken(member.getId(), member.getLoginId());
-    LocalDateTime expiresAt = LocalDateTime.now().plusSeconds(refreshExpirationMs / 1000);
-
-    RefreshToken entity = refreshTokenRepository.findById(member.getId())
-        .map(rt -> { rt.rotate(hash(refreshToken), expiresAt); return rt; })
-        .orElseGet(() -> RefreshToken.builder()
-            .userId(member.getId())
-            .tokenHash(hash(refreshToken))
-            .expiresAt(expiresAt)
-            .build());
-
-    refreshTokenRepository.save(entity);
-
-    return TokenResponse.builder()
-        .accessToken(accessToken)
-        .refreshToken(refreshToken)
-        .userId(member.getId())
-        .nickNm(member.getNickNm())
-        .build();
-  }
-
-  private String hash(String token) {
-    try {
-      MessageDigest md = MessageDigest.getInstance("SHA-256");
-      byte[] bytes = md.digest(token.getBytes(StandardCharsets.UTF_8));
-      StringBuilder sb = new StringBuilder();
-      for (byte b : bytes) sb.append(String.format("%02x", b));
-      return sb.toString();
-    } catch (NoSuchAlgorithmException e) {
-      throw new RuntimeException("SHA-256 unavailable", e);
     }
   }
 }

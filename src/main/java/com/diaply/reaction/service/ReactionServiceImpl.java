@@ -1,5 +1,6 @@
 package com.diaply.reaction.service;
 
+import com.diaply.diary.service.DiaryService;
 import com.diaply.reaction.dto.ReactionSummary;
 import com.diaply.reaction.entity.DiaryReaction;
 import com.diaply.reaction.repository.DiaryReactionRepository;
@@ -19,10 +20,12 @@ import java.util.stream.Collectors;
 public class ReactionServiceImpl implements ReactionService {
 
   private final DiaryReactionRepository reactionRepository;
+  private final DiaryService diaryService;
 
   @Override
   @Transactional
   public List<ReactionSummary> toggle(String diaryId, String userId, String emoji) {
+    diaryService.getReadableDiary(userId, diaryId);
     Optional<DiaryReaction> existing = reactionRepository.findByDiaryIdAndUserId(diaryId, userId);
     if (existing.isEmpty()) {
       reactionRepository.save(DiaryReaction.builder()
@@ -41,6 +44,7 @@ public class ReactionServiceImpl implements ReactionService {
 
   @Override
   public List<ReactionSummary> getReactions(String diaryId, String userId) {
+    diaryService.getReadableDiary(userId, diaryId);
     List<DiaryReaction> all = reactionRepository.findByDiaryId(diaryId);
     Map<String, Long> counts = all.stream()
         .collect(Collectors.groupingBy(DiaryReaction::getEmoji, Collectors.counting()));

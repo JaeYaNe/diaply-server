@@ -59,11 +59,13 @@ public enum ErrorCode {
   // 알림
   NOTIFICATION_NOT_FOUND(HttpStatus.NOT_FOUND, "NOTI_001", "존재하지 않는 알림입니다."),
   NOTIFICATION_ACCESS_DENIED(HttpStatus.FORBIDDEN, "NOTI_002", "알림 접근 권한이 없습니다."),
+  POKE_ALREADY_SENT(HttpStatus.TOO_MANY_REQUESTS, "NOTI_003", "오늘은 이미 이 그룹을 콕 찔렀어요. 내일 다시 찔러주세요."),
 
   // 파일
   FILE_INVALID_TYPE(HttpStatus.BAD_REQUEST, "FILE_001", "허용되지 않는 이미지 형식입니다. (jpeg/png/webp)"),
   FILE_TOO_LARGE(HttpStatus.BAD_REQUEST, "FILE_002", "파일 크기는 5MB를 초과할 수 없습니다."),
   FILE_UPLOAD_FAILED(HttpStatus.INTERNAL_SERVER_ERROR, "FILE_003", "파일 업로드 중 오류가 발생했습니다."),
+  FILE_GROUP_ACCESS_DENIED(HttpStatus.FORBIDDEN, "FILE_004", "다른 사람의 사진 묶음에는 추가할 수 없습니다."),
 
   // 신고
   REPORT_DUPLICATE(HttpStatus.CONFLICT, "REPORT_001", "이미 신고한 대상입니다."),

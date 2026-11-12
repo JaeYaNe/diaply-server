@@ -14,6 +14,8 @@ import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.*;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.util.List;
 
 @Controller
@@ -53,7 +55,8 @@ public class AdminPageController {
     if (loginAttemptService.isBlocked(key)) {
       return "redirect:/admin/login?error=1";
     }
-    if (adminPassword.equals(password)) {
+    if (MessageDigest.isEqual(adminPassword.getBytes(StandardCharsets.UTF_8),
+        password.getBytes(StandardCharsets.UTF_8))) {
       loginAttemptService.reset(key);
       session.setAttribute("adminLoggedIn", true);
       session.setMaxInactiveInterval(60 * 60 * 4); // 4시간

@@ -4,9 +4,7 @@ import com.diaply.comment.dto.CommentResponse;
 import com.diaply.comment.entity.Comment;
 import com.diaply.comment.repository.CommentRepository;
 import com.diaply.comment.service.CommentServiceImpl;
-import com.diaply.diary.repository.DiaryRepository;
 import com.diaply.file.repository.FileInfoRepository;
-import com.diaply.group.repository.GroupMemberRepository;
 import com.diaply.member.entity.Member;
 import com.diaply.member.repository.MemberRepository;
 import org.junit.jupiter.api.Test;
@@ -16,7 +14,6 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.util.List;
-import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.eq;
@@ -30,8 +27,7 @@ import static org.mockito.BDDMockito.given;
 class CommentProfileEmojiTest {
 
   @Mock CommentRepository commentRepository;
-  @Mock DiaryRepository diaryRepository;
-  @Mock GroupMemberRepository groupMemberRepository;
+  @Mock com.diaply.diary.service.DiaryService diaryService;
   @Mock MemberRepository memberRepository;
   @Mock FileInfoRepository fileInfoRepository;
   @Mock com.diaply.notification.service.NotificationService notificationService;
@@ -56,7 +52,7 @@ class CommentProfileEmojiTest {
         .build();
     given(commentRepository.findByDiaryIdAndDelYnOrderByRegisterDateAsc("d1", "N"))
         .willReturn(List.of(comment));
-    given(memberRepository.findById("u1")).willReturn(Optional.of(social));
+    given(memberRepository.findAllById(List.of("u1"))).willReturn(List.of(social));
 
     List<CommentResponse> res = service.getComments("u1", "d1");
 
@@ -81,7 +77,7 @@ class CommentProfileEmojiTest {
         .build();
     given(commentRepository.findByDiaryIdAndDelYnOrderByRegisterDateAsc(eq("d1"), eq("N")))
         .willReturn(List.of(comment));
-    given(memberRepository.findById("u1")).willReturn(Optional.of(social));
+    given(memberRepository.findAllById(List.of("u1"))).willReturn(List.of(social));
 
     List<CommentResponse> res = service.getComments("u1", "d1");
 

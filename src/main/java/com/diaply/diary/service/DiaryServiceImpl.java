@@ -71,6 +71,7 @@ public class DiaryServiceImpl implements DiaryService {
   @Transactional
   public DiaryResponse createDiary(String userId, DiaryRequest request) {
     if (request.getGroupId() != null) {
+      requireGroupMember(userId, request.getGroupId());
       if (diaryRepository.existsByUserIdAndGroupIdAndRegisterDateAndDelYn(
           userId, request.getGroupId(), LocalDate.now(), "N")) {
         throw new CustomException(ErrorCode.GROUP_DIARY_ALREADY_EXISTS);
@@ -117,6 +118,11 @@ public class DiaryServiceImpl implements DiaryService {
   }
 
   @Override
+  public Diary getReadableDiary(String userId, String diaryId) {
+    return findDiaryWithAccess(userId, diaryId);
+  }
+
+  @Override
   public List<DiaryResponse> getMyDiaries(String userId) {
     return diaryRepository.findByUserIdAndDelYnOrderByRegisterDateDesc(userId, "N").stream()
         .map(this::toResponse)
@@ -125,9 +131,7 @@ public class DiaryServiceImpl implements DiaryService {
 
   @Override
   public PageResponse<DiaryResponse> getGroupFeed(String userId, String groupId, int page, int size) {
-    if (!groupMemberRepository.existsByIdGroupIdAndIdUserIdAndDelYn(groupId, userId, "N")) {
-      throw new CustomException(ErrorCode.GROUP_ACCESS_DENIED);
-    }
+    requireGroupMember(userId, groupId);
     int offset = page * size;
     List<Diary> diaries = diaryMapper.findGroupFeed(groupId, size, offset);
     if (diaries.isEmpty()) return PageResponse.of(Collections.emptyList(), page, size);
@@ -192,9 +196,7 @@ public class DiaryServiceImpl implements DiaryService {
 
   @Override
   public List<DiaryResponse> getGroupCalendar(String userId, String groupId, int year, int month) {
-    if (!groupMemberRepository.existsByIdGroupIdAndIdUserIdAndDelYn(groupId, userId, "N")) {
-      throw new CustomException(ErrorCode.GROUP_ACCESS_DENIED);
-    }
+    requireGroupMember(userId, groupId);
     LocalDate from = LocalDate.of(year, month, 1);
     LocalDate to = from.withDayOfMonth(from.lengthOfMonth());
     return diaryRepository
@@ -216,6 +218,7 @@ public class DiaryServiceImpl implements DiaryService {
     Diary diary = findOwnDiary(userId, diaryId);
     String newGroupId = request.getGroupId();
     if (!Objects.equals(newGroupId, diary.getGroupId())) {
+      if (newGroupId != null) requireGroupMember(userId, newGroupId);
       // 그룹별 1일 1피드 정책: 일기 작성일 기준으로 대상 그룹에 이미 일기가 있으면 이동 불가
       if (newGroupId != null && diaryRepository.existsByUserIdAndGroupIdAndRegisterDateAndDelYn(
           userId, newGroupId, diary.getRegisterDate(), "N")) {
@@ -307,6 +310,13 @@ public class DiaryServiceImpl implements DiaryService {
       throw new CustomException(ErrorCode.DIARY_ACCESS_DENIED);
     }
     return diary;
+  }
+
+  // 강퇴된 멤버나 groupId 만 아는 사람이 그 그룹에 글을 올리지 못하게 한다.
+  private void requireGroupMember(String userId, String groupId) {
+    if (!groupMemberRepository.existsByIdGroupIdAndIdUserIdAndDelYn(groupId, userId, "N")) {
+      throw new CustomException(ErrorCode.GROUP_ACCESS_DENIED);
+    }
   }
 
   private Diary findDiaryWithAccess(String userId, String diaryId) {

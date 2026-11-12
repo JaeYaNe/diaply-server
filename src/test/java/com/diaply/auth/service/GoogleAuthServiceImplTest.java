@@ -1,8 +1,6 @@
 package com.diaply.auth.service;
 
 import com.diaply.auth.dto.TokenResponse;
-import com.diaply.auth.jwt.JwtTokenProvider;
-import com.diaply.auth.repository.RefreshTokenRepository;
 import com.diaply.common.exception.CustomException;
 import com.diaply.member.entity.Member;
 import com.diaply.member.repository.MemberRepository;
@@ -31,9 +29,7 @@ class GoogleAuthServiceImplTest {
   @Mock
   private MemberRepository memberRepository;
   @Mock
-  private JwtTokenProvider jwtTokenProvider;
-  @Mock
-  private RefreshTokenRepository refreshTokenRepository;
+  private AuthService authService;
   @Mock
   private RestTemplate restTemplate;
 
@@ -41,11 +37,10 @@ class GoogleAuthServiceImplTest {
 
   @BeforeEach
   void setUp() {
-    googleAuthService = new GoogleAuthServiceImpl(memberRepository, jwtTokenProvider, refreshTokenRepository, restTemplate);
+    googleAuthService = new GoogleAuthServiceImpl(memberRepository, authService, restTemplate);
     ReflectionTestUtils.setField(googleAuthService, "clientId", "web-client-id");
     ReflectionTestUtils.setField(googleAuthService, "clientSecret", "secret");
     ReflectionTestUtils.setField(googleAuthService, "androidClientId", "android-client-id");
-    ReflectionTestUtils.setField(googleAuthService, "refreshExpirationMs", 2_592_000_000L);
   }
 
   @Test
@@ -69,9 +64,8 @@ class GoogleAuthServiceImplTest {
         .serviceType("G")
         .build();
     when(memberRepository.findByLoginIdAndDelYn("google_998877", "N")).thenReturn(Optional.of(existing));
-    when(jwtTokenProvider.generateAccessToken(any(), any())).thenReturn("access-jwt");
-    when(jwtTokenProvider.generateRefreshToken(any(), any())).thenReturn("refresh-jwt");
-    when(refreshTokenRepository.findById("U0002")).thenReturn(Optional.empty());
+    when(authService.issueTokens(existing))
+        .thenReturn(TokenResponse.builder().userId(existing.getId()).accessToken("access-jwt").build());
 
     TokenResponse token = googleAuthService.googleLoginWithIdToken("valid-id-token");
 

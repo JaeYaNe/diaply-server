@@ -62,6 +62,10 @@ public class AuthController {
         .body(body);
   }
 
+  private static String pick(String cookieToken, String headerToken) {
+    return (cookieToken != null && !cookieToken.isBlank()) ? cookieToken : headerToken;
+  }
+
   @Operation(summary = "회원가입")
   @PostMapping("/signup")
   public ResponseEntity<ApiResponse<TokenResponse>> signup(@Valid @RequestBody SignupRequest request) {
@@ -92,7 +96,7 @@ public class AuthController {
   public ResponseEntity<ApiResponse<TokenResponse>> refresh(
       @CookieValue(name = REFRESH_COOKIE, required = false) String cookieToken,
       @RequestHeader(name = "Refresh-Token", required = false) String headerToken) {
-    String refreshToken = (cookieToken != null && !cookieToken.isBlank()) ? cookieToken : headerToken;
+    String refreshToken = pick(cookieToken, headerToken);
     if (refreshToken == null || refreshToken.isBlank()) {
       throw new CustomException(ErrorCode.REFRESH_TOKEN_NOT_FOUND);
     }
@@ -164,8 +168,10 @@ public class AuthController {
   @Operation(summary = "로그아웃", description = "Refresh Token 무효화 + 쿠키 제거")
   @PostMapping("/logout")
   public ResponseEntity<ApiResponse<Void>> logout(
-      @AuthenticationPrincipal UserDetails userDetails) {
-    authService.logout(userDetails.getUsername());
+      @AuthenticationPrincipal UserDetails userDetails,
+      @CookieValue(name = REFRESH_COOKIE, required = false) String cookieToken,
+      @RequestHeader(name = "Refresh-Token", required = false) String headerToken) {
+    authService.logout(userDetails.getUsername(), pick(cookieToken, headerToken));
     ResponseCookie clear = ResponseCookie.from(REFRESH_COOKIE, "")
         .httpOnly(true)
         .secure(cookieSecure)

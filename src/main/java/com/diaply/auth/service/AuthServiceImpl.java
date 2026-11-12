@@ -53,7 +53,7 @@ public class AuthServiceImpl implements AuthService {
         .build();
 
     memberRepository.save(member);
-    return buildTokenResponse(member);
+    return issueTokens(member);
   }
 
   // 계정 미존재 시에도 비밀번호 대조와 동일한 연산을 수행해 응답 시간 차이를 줄인다(열거 공격 방지).
@@ -75,59 +75,64 @@ public class AuthServiceImpl implements AuthService {
       throw new CustomException(ErrorCode.INVALID_CREDENTIALS);
     }
 
-    return buildTokenResponse(member);
+    return issueTokens(member);
   }
 
+  // 아래 삭제는 예외를 던져도 남아야 한다. 기본 롤백이면 재사용 감지가 아무것도 지우지 못한다.
   @Override
-  @Transactional
+  @Transactional(noRollbackFor = CustomException.class)
   public TokenResponse refresh(String rawRefreshToken) {
-    if (!jwtTokenProvider.validateToken(rawRefreshToken)) {
+    if (!jwtTokenProvider.validateRefreshToken(rawRefreshToken)) {
       throw new CustomException(ErrorCode.INVALID_TOKEN);
     }
 
     String userId = jwtTokenProvider.getUserIdFromToken(rawRefreshToken);
-    RefreshToken stored = refreshTokenRepository.findById(userId)
-        .orElseThrow(() -> new CustomException(ErrorCode.REFRESH_TOKEN_NOT_FOUND));
+    RefreshToken stored = refreshTokenRepository.findById(hash(rawRefreshToken))
+        .filter(rt -> rt.getUserId().equals(userId))
+        .orElse(null);
 
-    if (stored.isExpired()) {
-      refreshTokenRepository.delete(stored);
-      throw new CustomException(ErrorCode.REFRESH_TOKEN_EXPIRED);
+    if (stored == null) {
+      // 이미 회전됐거나 로그아웃된 토큰이 다시 왔다 → 탈취로 보고 이 회원의 모든 기기를 끊는다.
+      refreshTokenRepository.deleteAllByUserId(userId);
+      throw new CustomException(ErrorCode.INVALID_TOKEN);
     }
 
-    if (!stored.getTokenHash().equals(hash(rawRefreshToken))) {
-      // 토큰 재사용 공격 감지 → 저장된 토큰 무효화
-      refreshTokenRepository.delete(stored);
-      throw new CustomException(ErrorCode.INVALID_TOKEN);
+    refreshTokenRepository.delete(stored);
+    if (stored.isExpired()) {
+      throw new CustomException(ErrorCode.REFRESH_TOKEN_EXPIRED);
     }
 
     Member member = memberRepository.findById(userId)
         .orElseThrow(() -> new CustomException(ErrorCode.MEMBER_NOT_FOUND));
 
-    return buildTokenResponse(member);
+    return issueTokens(member);
+  }
+
+  /** 토큰을 주면 그 기기만, 없으면(구버전 앱) 모든 기기를 로그아웃한다. */
+  @Override
+  @Transactional
+  public void logout(String userId, String rawRefreshToken) {
+    if (rawRefreshToken == null || rawRefreshToken.isBlank()) {
+      refreshTokenRepository.deleteAllByUserId(userId);
+      return;
+    }
+    refreshTokenRepository.findById(hash(rawRefreshToken))
+        .filter(rt -> rt.getUserId().equals(userId))
+        .ifPresent(refreshTokenRepository::delete);
   }
 
   @Override
   @Transactional
-  public void logout(String userId) {
-    refreshTokenRepository.deleteById(userId);
-  }
-
-  private TokenResponse buildTokenResponse(Member member) {
+  public TokenResponse issueTokens(Member member) {
     String accessToken  = jwtTokenProvider.generateAccessToken(member.getId(), member.getLoginId());
     String refreshToken = jwtTokenProvider.generateRefreshToken(member.getId(), member.getLoginId());
 
-    LocalDateTime expiresAt = LocalDateTime.now()
-        .plusSeconds(refreshExpirationMs / 1000);
-
-    RefreshToken entity = refreshTokenRepository.findById(member.getId())
-        .map(rt -> { rt.rotate(hash(refreshToken), expiresAt); return rt; })
-        .orElseGet(() -> RefreshToken.builder()
-            .userId(member.getId())
-            .tokenHash(hash(refreshToken))
-            .expiresAt(expiresAt)
-            .build());
-
-    refreshTokenRepository.save(entity);
+    refreshTokenRepository.deleteExpiredByUserId(member.getId(), LocalDateTime.now());
+    refreshTokenRepository.save(RefreshToken.builder()
+        .tokenHash(hash(refreshToken))
+        .userId(member.getId())
+        .expiresAt(LocalDateTime.now().plusSeconds(refreshExpirationMs / 1000))
+        .build());
 
     return TokenResponse.builder()
         .accessToken(accessToken)

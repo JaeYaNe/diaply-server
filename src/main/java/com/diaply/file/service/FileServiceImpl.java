@@ -16,6 +16,7 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
 import java.math.BigDecimal;
+import java.util.List;
 import java.util.Map;
 
 @Service
@@ -44,10 +45,11 @@ public class FileServiceImpl implements FileService {
       throw new CustomException(ErrorCode.FILE_TOO_LARGE);
     }
 
+    boolean appending = existingFileGrpId != null && !existingFileGrpId.isBlank();
+    if (appending) requireOwnFileGroup(userId, existingFileGrpId);
+
     String fileId    = IdGenerator.generate();
-    String fileGrpId = (existingFileGrpId != null && !existingFileGrpId.isBlank())
-        ? existingFileGrpId
-        : IdGenerator.generate();
+    String fileGrpId = appending ? existingFileGrpId : IdGenerator.generate();
     String ext       = ALLOWED_TYPES.get(contentType);
     String objectPath = "diary-images/" + userId + "/" + fileId + "." + ext;
 
@@ -60,7 +62,7 @@ public class FileServiceImpl implements FileService {
 
     String imageUrl = storageClient.upload(objectPath, data, contentType);
 
-    if (existingFileGrpId == null || existingFileGrpId.isBlank()) {
+    if (!appending) {
       fileGroupRepository.save(FileGroup.builder().id(fileGrpId).build());
     }
     fileInfoRepository.save(FileInfo.builder()
@@ -75,5 +77,15 @@ public class FileServiceImpl implements FileService {
         .fileGrpId(fileGrpId)
         .imageUrl(imageUrl)
         .build();
+  }
+
+  // 피드 응답에 fileGrpId 가 보이므로 남의 일기 사진 묶음에 끼워 넣을 수 있었다.
+  // 일기 사진 경로에는 올린 사람의 userId 가 들어 있다(diary-images/{userId}/...).
+  private void requireOwnFileGroup(String userId, String fileGrpId) {
+    String ownPrefix = "/diary-images/" + userId + "/";
+    List<FileInfo> files = fileInfoRepository.findAllByFileGrpIdOrderByRegisterDate(fileGrpId);
+    if (files.isEmpty() || !files.stream().allMatch(f -> f.getFileNm().contains(ownPrefix))) {
+      throw new CustomException(ErrorCode.FILE_GROUP_ACCESS_DENIED);
+    }
   }
 }

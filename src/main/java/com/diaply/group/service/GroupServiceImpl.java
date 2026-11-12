@@ -29,12 +29,12 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
 import java.math.BigDecimal;
+import java.security.SecureRandom;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
-import java.util.concurrent.ThreadLocalRandom;
 import java.util.stream.Collectors;
 
 @Service
@@ -52,6 +52,7 @@ public class GroupServiceImpl implements GroupService {
       "image/webp", "webp"
   );
   private static final int OWNER_LEVEL = 3, ADMIN_LEVEL = 2, MEMBER_LEVEL = 1;
+  private static final SecureRandom JOIN_CODE_RANDOM = new SecureRandom();
 
   private final GroupRepository groupRepository;
   private final GroupMemberRepository groupMemberRepository;
@@ -421,7 +422,7 @@ public class GroupServiceImpl implements GroupService {
   private String generateUniqueJoinCode() {
     String code;
     do {
-      code = String.format("%06d", ThreadLocalRandom.current().nextInt(1_000_000));
+      code = String.format("%06d", JOIN_CODE_RANDOM.nextInt(1_000_000));
     } while (groupRepository.existsByJoinCode(code));
     return code;
   }

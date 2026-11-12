@@ -1,6 +1,9 @@
 package com.diaply.group.controller;
 
+import com.diaply.auth.service.LoginAttemptService;
 import com.diaply.common.dto.ApiResponse;
+import com.diaply.common.exception.CustomException;
+import com.diaply.common.exception.ErrorCode;
 import com.diaply.group.dto.GroupMemberResponse;
 import com.diaply.group.dto.GroupPreviewResponse;
 import com.diaply.group.dto.GroupRequest;
@@ -8,6 +11,7 @@ import com.diaply.group.dto.GroupResponse;
 import com.diaply.group.service.GroupService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
@@ -17,6 +21,7 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
+import java.util.function.Supplier;
 
 @Tag(name = "그룹", description = "그룹 생성/참가/조회")
 @RestController
@@ -25,11 +30,31 @@ import java.util.List;
 public class GroupController {
 
   private final GroupService groupService;
+  private final LoginAttemptService loginAttemptService;
+
+  // 초대 코드는 6자리 숫자라 대입하면 맞힌다. 틀린 코드만 IP 별로 센다.
+  // 성공해도 초기화하지 않는다: 자기 그룹 코드를 섞어 넣어 카운트를 지우는 우회를 막는다.
+  private <T> T limitCodeGuess(HttpServletRequest request, Supplier<T> action) {
+    String key = "join:" + request.getRemoteAddr();
+    if (loginAttemptService.isBlocked(key)) {
+      throw new CustomException(ErrorCode.LOGIN_ATTEMPTS_EXCEEDED);
+    }
+    try {
+      return action.get();
+    } catch (CustomException e) {
+      if (e.getCode().equals(ErrorCode.INVALID_INVITE_CODE.getCode())) {
+        loginAttemptService.recordFailure(key);
+      }
+      throw e;
+    }
+  }
 
   @Operation(summary = "그룹 미리보기 (인증 불필요)")
   @GetMapping("/preview")
-  public ResponseEntity<ApiResponse<GroupPreviewResponse>> preview(@RequestParam String joinCode) {
-    return ResponseEntity.ok(ApiResponse.ok(groupService.previewByCode(joinCode)));
+  public ResponseEntity<ApiResponse<GroupPreviewResponse>> preview(
+      @RequestParam String joinCode, HttpServletRequest request) {
+    return ResponseEntity.ok(ApiResponse.ok(
+        limitCodeGuess(request, () -> groupService.previewByCode(joinCode))));
   }
 
   @Operation(summary = "그룹 생성")
@@ -45,9 +70,9 @@ public class GroupController {
   @PostMapping("/join")
   public ResponseEntity<ApiResponse<GroupResponse>> joinGroup(
       @AuthenticationPrincipal UserDetails userDetails,
-      @RequestParam String joinCode) {
-    return ResponseEntity.ok(
-        ApiResponse.ok(groupService.joinGroup(userDetails.getUsername(), joinCode)));
+      @RequestParam String joinCode, HttpServletRequest request) {
+    return ResponseEntity.ok(ApiResponse.ok(
+        limitCodeGuess(request, () -> groupService.joinGroup(userDetails.getUsername(), joinCode))));
   }
 
   @Operation(summary = "입장코드 재발급")

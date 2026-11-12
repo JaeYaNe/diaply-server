@@ -41,7 +41,7 @@ class JwtAuthenticationFilterTest {
 
   @Test
   void 유효한_토큰이면_인증을_넣는다() throws Exception {
-    when(jwtTokenProvider.validateToken("token")).thenReturn(true);
+    when(jwtTokenProvider.validateAccessToken("token")).thenReturn(true);
     when(jwtTokenProvider.getUserIdFromToken("token")).thenReturn("U0001");
     when(userDetailsService.loadUserByUsername("U0001"))
         .thenReturn(new User("U0001", "", List.of()));
@@ -56,7 +56,7 @@ class JwtAuthenticationFilterTest {
   // 클라이언트가 "서버 장애" 로 읽는다.
   @Test
   void 회원이_없으면_인증_없이_통과시킨다() throws Exception {
-    when(jwtTokenProvider.validateToken("token")).thenReturn(true);
+    when(jwtTokenProvider.validateAccessToken("token")).thenReturn(true);
     when(jwtTokenProvider.getUserIdFromToken("token")).thenReturn("U0002");
     when(userDetailsService.loadUserByUsername("U0002"))
         .thenThrow(new UsernameNotFoundException("회원 없음"));

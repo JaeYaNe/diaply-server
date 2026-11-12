@@ -29,7 +29,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     String token = resolveToken(request);
 
-    if (StringUtils.hasText(token) && jwtTokenProvider.validateToken(token)) {
+    if (StringUtils.hasText(token) && jwtTokenProvider.validateAccessToken(token)) {
       String memberId = jwtTokenProvider.getUserIdFromToken(token);
       try {
         UserDetails userDetails = userDetailsService.loadUserByUsername(String.valueOf(memberId));
